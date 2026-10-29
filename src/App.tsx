@@ -14,7 +14,7 @@ const queryClient = new QueryClient();
 
 function LoginRoute() {
   const { user, profile, loading } = useAuth();
-  if (loading && user) return <main className="grid min-h-screen place-items-center bg-[#f5f8ff] text-sm text-slate-500">লোড হচ্ছে…</main>;
+  if (loading && user) return <main className="grid min-h-screen place-items-center bg-[#f5f8ff] text-sm text-slate-500">Loading…</main>;
   if (user && profile) return <Navigate to={`/${profile.role}`} replace />;
   return <Index />;
 }
