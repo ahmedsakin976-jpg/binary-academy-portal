@@ -1,19 +1,28 @@
-# Tech Stack
+# Project Rules
 
-- You are building a React application.
-- Use TypeScript.
-- Use React Router. KEEP the routes in src/App.tsx
-- Always put source code in the src folder.
-- Put pages into src/pages/
-- Put components into src/components/
-- The main page (default page) is src/pages/Index.tsx
-- UPDATE the main page to include the new components. OTHERWISE, the user can NOT see any components!
-- ALWAYS try to use the shadcn/ui library.
-- Tailwind CSS: always use Tailwind CSS for styling components. Utilize Tailwind classes extensively for layout, spacing, colors, and other design aspects.
+## Stack and Structure
+- Build a React application in TypeScript.
+- Keep React Router routes in `src/App.tsx`.
+- Put source code under `src/`, pages in `src/pages/`, and components in `src/components/`.
+- Use Tailwind CSS and prefer the installed shadcn/ui components; do not edit the prebuilt UI component files.
+- lucide-react, shadcn/ui, and Radix UI components are installed.
 
-Available packages and libraries:
+## Data, Auth, and Security
+- Never create or modify database tables, views, policies, functions, or auth logic. Use only existing objects described by the user.
+- Use Supabase anon/publishable credentials from environment variables only. Never use a service_role key.
+- Check the authorized role on every protected route: `admin`, `teacher`, or `student` (guardian may be added later).
+- Teachers must never see fee, payment, or due data.
+- Store lowercase enum-like text values; display friendly labels in the UI.
+- Never calculate money totals or quiz scores in the frontend. Use the provided server/RPC/view results.
+- Prefix CSV cells beginning with `=`, `+`, `-`, or `@` with a single quote.
 
-- The lucide-react package is installed for icons.
-- You ALREADY have ALL the shadcn/ui components and their dependencies installed. So you don't need to install them again.
-- You have ALL the necessary Radix UI components installed.
-- Use prebuilt components from the shadcn/ui library after importing them. Note that these files shouldn't be edited, so make new components if you need to change them.
+## UX and Localization
+- Mobile-first; support 360px-wide screens without horizontal page scrolling.
+- Use cards instead of tables on phones, at least 44px tap targets, and 16px inputs.
+- English is the primary UI language. Use Bangla only as a small subtitle on page titles.
+- All dates and times use Asia/Dhaka (UTC+6). Interpret date-time input in Dhaka time and save ISO strings with the `+06:00` offset.
+- Every page needs loading, empty, and error states. Disable submit buttons while saving.
+
+## Available UI
+- Prefer installed shadcn/ui components after importing them; create separate components for custom styling or behavior.
+- Update the main page when adding components that should appear in the app.
