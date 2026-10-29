@@ -7,6 +7,8 @@ import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import RoleDashboard from "@/components/RoleDashboard";
 import AdminStudents from "@/pages/AdminStudents";
 import AdminBatches from "@/pages/AdminBatches";
+import AdminPayments from "@/pages/AdminPayments";
+import AdminReceipt from "@/pages/AdminReceipt";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -31,6 +33,8 @@ const App = () => (
             <Route path="/admin" element={<RoleDashboard role="admin" />} />
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route path="/admin/batches" element={<AdminBatches />} />
+            <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/receipts/:paymentId" element={<AdminReceipt />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
             <Route path="/student" element={<RoleDashboard role="student" />} />
             <Route path="*" element={<NotFound />} />

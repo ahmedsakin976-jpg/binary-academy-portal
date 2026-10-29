@@ -109,3 +109,26 @@
     font-family: 'Hind Siliguri', sans-serif;
   }
 }
+
+@page {
+  size: A5 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #111827 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .receipt-print-sheet {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}

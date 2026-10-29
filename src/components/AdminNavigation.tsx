@@ -1,10 +1,11 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, CalendarDays, LayoutDashboard, Users } from "lucide-react";
+import { BookOpen, CalendarDays, LayoutDashboard, ReceiptText, Users } from "lucide-react";
 
 const links = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/students", label: "Students", icon: Users, end: false },
   { to: "/admin/batches", label: "Batches", icon: CalendarDays, end: false },
+  { to: "/admin/payments", label: "Payments", icon: ReceiptText, end: false },
 ];
 
 export default function AdminNavigation() {
@@ -13,6 +14,6 @@ export default function AdminNavigation() {
       <div className="mb-10 flex items-center gap-3 px-2"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white"><BookOpen size={21}/></div><div><p className="text-sm font-bold text-slate-900">Binary Academy</p><p className="text-xs text-slate-500">Admin portal</p></div></div>
       <nav className="space-y-1">{links.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}><Icon size={18}/>{label}</NavLink>)}</nav>
     </aside>
-    <nav aria-label="Admin navigation" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">{links.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-semibold ${isActive ? "text-blue-700" : "text-slate-500"}`}><Icon size={19}/>{label}</NavLink>)}</nav>
+    <nav aria-label="Admin navigation" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">{links.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[11px] font-semibold ${isActive ? "text-blue-700" : "text-slate-500"}`}><Icon size={18}/>{label}</NavLink>)}</nav>
   </>;
 }
