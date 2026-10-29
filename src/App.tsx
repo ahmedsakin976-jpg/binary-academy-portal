@@ -9,6 +9,9 @@ import AdminStudents from "@/pages/AdminStudents";
 import AdminBatches from "@/pages/AdminBatches";
 import AdminPayments from "@/pages/AdminPayments";
 import AdminReceipt from "@/pages/AdminReceipt";
+import StudentPortalLayout from "@/student/StudentPortal";
+import StudentHome from "@/pages/StudentHome";
+import StudentFees from "@/pages/StudentFees";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -36,7 +39,10 @@ const App = () => (
             <Route path="/admin/payments" element={<AdminPayments />} />
             <Route path="/admin/receipts/:paymentId" element={<AdminReceipt />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
-            <Route path="/student" element={<RoleDashboard role="student" />} />
+            <Route path="/student" element={<StudentPortalLayout />}>
+              <Route index element={<StudentHome />} />
+              <Route path="fees" element={<StudentFees />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
