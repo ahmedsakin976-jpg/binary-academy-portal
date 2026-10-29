@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: `${normalizedPhone}@binaryacademy.app`,
       password,
     });
-    return error ? "ফোন নম্বর অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।" : null;
+    return error ? "The phone number or password is incorrect. Please try again." : null;
   };
 
   const signOut = async () => { await supabase.auth.signOut(); };
