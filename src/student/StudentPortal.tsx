@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet } from "react-router-dom";
-import { BookOpen, CreditCard, Home, LoaderCircle, LogOut } from "lucide-react";
+import { BookOpen, CalendarCheck, CreditCard, Home, LoaderCircle, LogOut } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
 
@@ -73,4 +73,4 @@ export default function StudentPortalLayout() {
 }
 
 function Brand() { return <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white"><BookOpen size={21}/></div><div><p className="text-sm font-bold">Binary Academy</p><p className="text-xs text-slate-500">Student portal</p></div></div>; }
-function NavItems() { return <><NavLink to="/student" end className={({ isActive }) => `flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold lg:flex-none lg:justify-start ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50"}`}><Home size={18}/>Home</NavLink><NavLink to="/student/fees" className={({ isActive }) => `flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold lg:flex-none lg:justify-start ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50"}`}><CreditCard size={18}/>Fees</NavLink></>; }
+function NavItems() { return <><NavLink to="/student" end className={({ isActive }) => `flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold lg:flex-none lg:justify-start ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50"}`}><Home size={18}/>Home</NavLink><NavLink to="/student/fees" className={({ isActive }) => `flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold lg:flex-none lg:justify-start ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50"}`}><CreditCard size={18}/>Fees</NavLink><NavLink to="/student/attendance" className={({ isActive }) => `flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold lg:flex-none lg:justify-start ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50"}`}><CalendarCheck size={18}/>Attendance</NavLink></>; }
