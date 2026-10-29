@@ -1,6 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { BookOpen, LogOut } from "lucide-react";
 import { useAuth, type Role } from "@/auth/AuthContext";
+import AdminNavigation from "@/components/AdminNavigation";
 
 const themes: Record<Role, { label: string; title: string; color: string; soft: string }> = {
   admin: { label: "প্রশাসক", title: "অ্যাডমিন ড্যাশবোর্ড", color: "#7552d6", soft: "#f1edff" },
@@ -15,7 +16,8 @@ export default function RoleDashboard({ role }: { role: Role }) {
   if (profile.role !== role) return <Navigate to={`/${profile.role}`} replace />;
 
   const theme = themes[role];
-  return <main className="min-h-screen bg-[#f6f8fc] px-5 py-6 sm:px-10 sm:py-9" style={{ "--role-color": theme.color, "--role-soft": theme.soft } as React.CSSProperties}>
+  return <main className={`min-h-screen bg-[#f6f8fc] px-5 py-6 text-slate-900 sm:px-10 sm:py-9 ${role === "admin" ? "pb-24 lg:pl-72 lg:pb-9" : ""}`} style={{ "--role-color": theme.color, "--role-soft": theme.soft } as React.CSSProperties}>
+    {role === "admin" && <AdminNavigation/>}
     <div className="mx-auto max-w-5xl">
       <header className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm sm:px-6">
         <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--role-soft)] text-[var(--role-color)]"><BookOpen size={21}/></div><div><p className="text-sm font-bold text-slate-900">বাইনারি একাডেমি</p><p className="text-xs text-slate-500">{theme.label} পোর্টাল</p></div></div>
