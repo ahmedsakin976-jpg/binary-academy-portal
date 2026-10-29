@@ -2,11 +2,20 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import RoleDashboard from "@/components/RoleDashboard";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
+
+function LoginRoute() {
+  const { user, profile, loading } = useAuth();
+  if (loading && user) return <main className="grid min-h-screen place-items-center bg-[#f5f8ff] text-sm text-slate-500">লোড হচ্ছে…</main>;
+  if (user && profile) return <Navigate to={`/${profile.role}`} replace />;
+  return <Index />;
+}
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -14,11 +23,15 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<LoginRoute />} />
+            <Route path="/admin" element={<RoleDashboard role="admin" />} />
+            <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
+            <Route path="/student" element={<RoleDashboard role="student" />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
