@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import RoleDashboard from "@/components/RoleDashboard";
 import AdminStudents from "@/pages/AdminStudents";
+import AdminBatches from "@/pages/AdminBatches";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -29,6 +30,7 @@ const App = () => (
             <Route path="/" element={<LoginRoute />} />
             <Route path="/admin" element={<RoleDashboard role="admin" />} />
             <Route path="/admin/students" element={<AdminStudents />} />
+            <Route path="/admin/batches" element={<AdminBatches />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
             <Route path="/student" element={<RoleDashboard role="student" />} />
             <Route path="*" element={<NotFound />} />
