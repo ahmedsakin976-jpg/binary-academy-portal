@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, ChevronDown, LoaderCircle, Plus, Search, Users, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import AdminNavigation from "@/components/AdminNavigation";
@@ -16,6 +16,7 @@ const statusLabels: Record<Status, string> = { active: "Active", dropped: "Dropp
 
 export default function AdminStudents() {
   const { user, profile, loading: authLoading, signOut } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -60,6 +61,18 @@ export default function AdminStudents() {
   }, []);
 
   useEffect(() => { if (profile?.role === "admin") void loadStudents(); }, [profile?.role, loadStudents]);
+  useEffect(() => {
+    const studentId = searchParams.get("student");
+    const student = students.find(row => row.id === studentId);
+    if (!loading && student) {
+      setEditing(student);
+      setForm({ full_name: student.full_name, phone: student.phone, guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", branch: student.branch ?? "muktarpara", status: student.status });
+      setFormError("");
+      setSuccess(false);
+      setModalOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [loading, searchParams, setSearchParams, students]);
 
   const filteredStudents = useMemo(() => students.filter((student) => {
     const term = search.trim().toLowerCase();

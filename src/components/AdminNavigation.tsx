@@ -1,11 +1,12 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, CalendarDays, LayoutDashboard, ReceiptText, Users } from "lucide-react";
+import { BookOpen, CalendarDays, LayoutDashboard, ReceiptText, Users, Wallet } from "lucide-react";
 
 const links = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/students", label: "Students", icon: Users, end: false },
   { to: "/admin/batches", label: "Batches", icon: CalendarDays, end: false },
   { to: "/admin/payments", label: "Payments", icon: ReceiptText, end: false },
+  { to: "/admin/dues", label: "Dues", icon: Wallet, end: false },
 ];
 
 export default function AdminNavigation() {

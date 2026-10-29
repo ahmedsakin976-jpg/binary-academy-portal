@@ -8,6 +8,8 @@ import RoleDashboard from "@/components/RoleDashboard";
 import AdminStudents from "@/pages/AdminStudents";
 import AdminBatches from "@/pages/AdminBatches";
 import AdminPayments from "@/pages/AdminPayments";
+import AdminDues from "@/pages/AdminDues";
+import AdminDashboard from "@/pages/AdminDashboard";
 import AdminReceipt from "@/pages/AdminReceipt";
 import StudentPortalLayout from "@/student/StudentPortal";
 import StudentHome from "@/pages/StudentHome";
@@ -33,10 +35,11 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
-            <Route path="/admin" element={<RoleDashboard role="admin" />} />
+            <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route path="/admin/batches" element={<AdminBatches />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/dues" element={<AdminDues />} />
             <Route path="/admin/receipts/:paymentId" element={<AdminReceipt />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
             <Route path="/student" element={<StudentPortalLayout />}>
