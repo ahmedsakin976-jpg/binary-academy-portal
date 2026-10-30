@@ -18,40 +18,20 @@ export default {
       },
     },
     extend: {
+      fontFamily: { sans: ["Inter", "Hind Siliguri", "system-ui", "sans-serif"] },
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
+        border: "var(--border)",
+        input: "var(--border)",
+        ring: "var(--accent-600)",
+        background: "var(--page-background)",
+        foreground: "var(--text-primary)",
+        primary: { DEFAULT: "var(--accent-600)", foreground: "var(--surface)" },
+        secondary: { DEFAULT: "var(--surface-subtle)", foreground: "var(--text-primary)" },
+        destructive: { DEFAULT: "var(--status-danger-bg)", foreground: "var(--status-danger-text)" },
+        muted: { DEFAULT: "var(--surface-subtle)", foreground: "var(--text-secondary)" },
+        accent: { DEFAULT: "var(--accent-50)", foreground: "var(--accent-700)" },
+        popover: { DEFAULT: "var(--surface)", foreground: "var(--text-primary)" },
+        card: { DEFAULT: "var(--surface)", foreground: "var(--text-primary)" },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
