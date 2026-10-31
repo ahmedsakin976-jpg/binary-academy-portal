@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpen, CalendarCheck, LayoutDashboard, LogOut } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, FolderOpen, LayoutDashboard, LogOut, Video } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import AdminNavigation from "@/components/AdminNavigation";
 
@@ -9,6 +9,8 @@ const links = [
   { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/teacher/attendance", label: "Attendance", icon: CalendarCheck, end: false },
   { to: "/teacher/notices", label: "Notices", icon: Bell, end: false },
+  { to: "/teacher/classes", label: "Classes", icon: Video, end: false },
+  { to: "/teacher/materials", label: "Materials", icon: FolderOpen, end: false },
 ];
 
 export default function StaffNavigation({ role = "teacher", allowNavigation }: Props) {
@@ -16,7 +18,7 @@ export default function StaffNavigation({ role = "teacher", allowNavigation }: P
   const { pathname } = useLocation();
   if (role === "admin") return <AdminNavigation allowNavigation={allowNavigation}/>;
   const name = profile?.full_name || "Teacher";
-  const pageTitle = pathname === "/teacher" ? "Dashboard" : "Attendance";
+  const pageTitle = links.find(item => item.to === pathname)?.label ?? "Teacher";
   const initial = name.slice(0, 1).toUpperCase();
   const guarded = (event: MouseEvent<HTMLAnchorElement>) => { if (allowNavigation && !allowNavigation()) event.preventDefault(); };
   return <>
