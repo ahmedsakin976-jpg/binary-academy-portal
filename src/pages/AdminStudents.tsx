@@ -31,6 +31,7 @@ export default function AdminStudents() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [admittingInquiryId, setAdmittingInquiryId] = useState<string | null>(null);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
@@ -74,6 +75,23 @@ export default function AdminStudents() {
       setSearchParams({}, { replace: true });
     }
   }, [loading, searchParams, setSearchParams, students]);
+  useEffect(() => {
+    const inquiryId = searchParams.get("admitInquiry");
+    if (!inquiryId || loading || profile?.role !== "admin") return;
+    let active = true;
+    supabase.from("inquiries").select("id, full_name, phone").eq("id", inquiryId).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) { setEditing(null); setForm(emptyForm); setFormError("Could not load this inquiry to start student admission."); setModalOpen(true); setSearchParams({}, { replace: true }); return; }
+      setEditing(null);
+      setAdmittingInquiryId(data.id);
+      setForm({ ...emptyForm, full_name: data.full_name, phone: data.phone });
+      setFormError("");
+      setSuccess(false);
+      setModalOpen(true);
+      setSearchParams({}, { replace: true });
+    });
+    return () => { active = false; };
+  }, [loading, profile?.role, searchParams, setSearchParams]);
 
   const filteredStudents = useMemo(() => students.filter((student) => {
     const term = search.trim().toLowerCase();
@@ -85,8 +103,8 @@ export default function AdminStudents() {
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
 
-  const openAdd = () => { setEditing(null); setForm(emptyForm); setFormError(""); setSuccess(false); setModalOpen(true); };
-  const openEdit = (student: Student) => { setEditing(student); setForm({ full_name: student.full_name, phone: student.phone, guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", branch: student.branch ?? "muktarpara", status: student.status }); setFormError(""); setSuccess(false); setModalOpen(true); };
+  const openAdd = () => { setEditing(null); setAdmittingInquiryId(null); setForm(emptyForm); setFormError(""); setSuccess(false); setModalOpen(true); };
+  const openEdit = (student: Student) => { setEditing(student); setAdmittingInquiryId(null); setForm({ full_name: student.full_name, phone: student.phone, guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", branch: student.branch ?? "muktarpara", status: student.status }); setFormError(""); setSuccess(false); setModalOpen(true); };
   const closeModal = () => { if (!saving) setModalOpen(false); };
 
   const saveStudent = async (event: FormEvent<HTMLFormElement>) => {
@@ -102,6 +120,11 @@ export default function AdminStudents() {
     if (duplicateCheck.data && duplicateCheck.data.id !== editing?.id) { setFormError("A student with this phone number already exists."); setSaving(false); return; }
     const result = editing ? await supabase.from("students").update(values).eq("id", editing.id) : await supabase.from("students").insert(values);
     if (result.error) { setFormError(result.error.code === "23505" ? "A student with this phone number already exists." : "Could not save this student. Please try again."); setSaving(false); return; }
+    if (!editing && admittingInquiryId) {
+      const { error: inquiryError } = await supabase.from("inquiries").update({ status: "admitted" }).eq("id", admittingInquiryId);
+      if (inquiryError) setFormError("Student was saved, but the inquiry status could not be updated. Please update it from Inquiries.");
+      else { setAdmittingInquiryId(null); window.dispatchEvent(new Event("inquiries:changed")); }
+    }
     await loadStudents();
     setSuccess(!editing);
     if (editing) setModalOpen(false);

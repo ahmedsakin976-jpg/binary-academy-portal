@@ -26,6 +26,8 @@ import StaffExams from "@/pages/StaffExams";
 import StudentResults from "@/pages/StudentResults";
 import StaffQuizzes from "@/pages/StaffQuizzes";
 import StaffQuizResults from "@/pages/StaffQuizResults";
+import Apply from "@/pages/Apply";
+import AdminInquiries from "@/pages/AdminInquiries";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -47,8 +49,11 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
+            <Route path="/login" element={<LoginRoute />} />
+            <Route path="/apply" element={<Apply />} />
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
+            <Route path="/admin/inquiries" element={<AdminInquiries />} />
             <Route path="/admin/batches" element={<AdminBatches />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
             <Route path="/admin/dues" element={<AdminDues />} />
