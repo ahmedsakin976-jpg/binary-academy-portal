@@ -22,6 +22,8 @@ import StaffClasses from "@/pages/StaffClasses";
 import StaffMaterials from "@/pages/StaffMaterials";
 import StudentClasses from "@/pages/StudentClasses";
 import StudentMaterials from "@/pages/StudentMaterials";
+import StaffExams from "@/pages/StaffExams";
+import StudentResults from "@/pages/StudentResults";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -54,12 +56,14 @@ const App = () => (
             <Route path="/admin/notices" element={<StaffNotices />} />
             <Route path="/admin/classes" element={<StaffClasses />} />
             <Route path="/admin/materials" element={<StaffMaterials />} />
+            <Route path="/admin/exams" element={<StaffExams />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
             <Route path="/teacher/attendance" element={<StaffAttendance />} />
             <Route path="/teacher/attendance/report" element={<StaffAttendance />} />
             <Route path="/teacher/notices" element={<StaffNotices />} />
             <Route path="/teacher/classes" element={<StaffClasses />} />
             <Route path="/teacher/materials" element={<StaffMaterials />} />
+            <Route path="/teacher/exams" element={<StaffExams />} />
             <Route path="/student" element={<StudentPortalLayout />}>
               <Route index element={<StudentHome />} />
               <Route path="fees" element={<StudentFees />} />
@@ -67,6 +71,7 @@ const App = () => (
               <Route path="notices" element={<StudentNotices />} />
               <Route path="classes" element={<StudentClasses />} />
               <Route path="materials" element={<StudentMaterials />} />
+              <Route path="results" element={<StudentResults />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
