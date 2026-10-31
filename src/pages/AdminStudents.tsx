@@ -108,27 +108,156 @@ export default function AdminStudents() {
     setSaving(false);
   };
 
-  return <main className="min-h-screen overflow-x-clip bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8"><AdminNavigation/><div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
-      <PageHeader title="Students" subtitle="শিক্ষার্থী তালিকা" actions={<><Button onClick={openAdd}><Plus size={20} strokeWidth={1.75}/>Add Student</Button><Button variant="secondary" onClick={() => void signOut()}>Log out</Button></>}/>
-      <Card title="All students" action={<span className="text-[12px] text-[var(--text-secondary)]">Manage student records and status.</span>} className="min-w-0">
-        <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(220px,1fr)_200px_180px]"><div className="relative"><Search aria-hidden="true" size={20} strokeWidth={1.75} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"/><Input id="student-search" aria-label="Search students by name or phone" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name or phone" className="pl-10"/></div><Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)} className="md:hidden"><span className="inline-flex items-center gap-2"><Search size={20} strokeWidth={1.75}/>Filters</span></Button><div className="hidden gap-2 md:contents"><Select id="student-branch-filter" aria-label="Filter by branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)}><option value="all">All branches</option><option value="muktarpara">Muktarpara</option><option value="satpai">Satpai</option><option value="online">Online</option></Select><Select id="student-status-filter" aria-label="Filter by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="dropped">Dropped</option></Select></div></div>
-        {loadError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><span className="flex items-center gap-2"><AlertCircle size={20} strokeWidth={1.75}/>{loadError}</span><Button variant="ghost" onClick={() => void loadStudents()}>Retry</Button></div>}
-        {loading ? <div className="grid gap-3 md:grid-cols-2">{[0,1,2,3].map(item => <Skeleton key={item} className="h-28"/>)}</div> : filteredStudents.length === 0 ? <EmptyState title={students.length === 0 ? "No students yet" : "No matching students"} help={students.length === 0 ? "Add a student to get started." : "Try changing your search or filters."} action={students.length === 0 ? <Button variant="secondary" onClick={openAdd}><Plus size={20} strokeWidth={1.75}/>Add student</Button> : undefined}/> : <ResponsiveList rows={filteredStudents.map(student => ({ ...student, statusBadge: <Badge tone={student.status === "active" ? "success" : "neutral"}>{statusLabels[student.status]}</Badge> }))} rowKey={student => student.id} primary="full_name" status="statusBadge" columns={[{ key: "full_name", label: "Student" }, { key: "phone", label: "Phone" }, { key: "guardian_phone", label: "Guardian phone", render: student => student.guardian_phone || "—" }, { key: "school", label: "School", render: student => student.school || "—" }, { key: "branch", label: "Branch", render: student => <Badge tone="neutral">{student.branch ? branchLabels[student.branch] : "—"}</Badge> }, { key: "statusBadge", label: "Status" }, { key: "totalDue", label: "Due", align: "right", render: student => student.totalDue > 0 ? <Badge tone="danger">৳ {student.totalDue.toLocaleString("en-US")}</Badge> : `৳ ${student.totalDue.toLocaleString("en-US")}` }]} actions={student => <Button variant="ghost" onClick={() => openEdit(student)}>Edit</Button>}/>}
-        {!loading && filteredStudents.length > 0 && <p className="mt-4 text-[12px] text-[var(--text-muted)]">Showing {filteredStudents.length} of {students.length} students</p>}
-      </Card>
-    </div>
+  return (
+    <main className="min-h-screen overflow-x-clip bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">
+      <AdminNavigation/>
+      <div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+        <PageHeader title="Students" subtitle="শিক্ষার্থী তালিকা" actions={
+          <>
+            <Button onClick={openAdd}><Plus size={20} strokeWidth={1.75}/>Add Student</Button>
+            <Button variant="secondary" onClick={() => void signOut()}>Log out</Button>
+          </>
+        }/>
+        <Card title="All students" action={<span className="text-[12px] text-[var(--text-secondary)]">Manage student records and status.</span>} className="min-w-0">
+          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(220px,1fr)_200px_180px]">
+            <div className="relative">
+              <Search aria-hidden="true" size={20} strokeWidth={1.75} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"/>
+              <Input id="student-search" aria-label="Search students by name or phone" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name or phone" className="pl-10"/>
+            </div>
+            <Button type="button" variant="secondary" onClick={() => setFiltersOpen(true)} className="md:hidden">
+              <span className="inline-flex items-center gap-2"><Search size={20} strokeWidth={1.75}/>Filters</span>
+            </Button>
+            <div className="hidden gap-2 md:contents">
+              <Select id="student-branch-filter" aria-label="Filter by branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)}>
+                <option value="all">All branches</option>
+                <option value="muktarpara">Muktarpara</option>
+                <option value="satpai">Satpai</option>
+                <option value="online">Online</option>
+              </Select>
+              <Select id="student-status-filter" aria-label="Filter by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="dropped">Dropped</option>
+              </Select>
+            </div>
+          </div>
+          {loadError && (
+            <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">
+              <span className="flex items-center gap-2"><AlertCircle size={20} strokeWidth={1.75}/>{loadError}</span>
+              <Button variant="ghost" onClick={() => void loadStudents()}>Retry</Button>
+            </div>
+          )}
+          {loading ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {[0,1,2,3].map(item => <Skeleton key={item} className="h-28"/>)}
+            </div>
+          ) : filteredStudents.length === 0 ? (
+            <EmptyState title={students.length === 0 ? "No students yet" : "No matching students"} help={students.length === 0 ? "Add a student to get started." : "Try changing your search or filters."} action={students.length === 0 ? <Button variant="secondary" onClick={openAdd}><Plus size={20} strokeWidth={1.75}/>Add student</Button> : undefined}/>
+          ) : (
+            <ResponsiveList
+              rows={filteredStudents.map(student => ({ ...student, statusBadge: <Badge tone={student.status === "active" ? "success" : "neutral"}>{statusLabels[student.status]}</Badge> }))}
+              rowKey={student => student.id}
+              primary="full_name"
+              status="statusBadge"
+              columns={[
+                { key: "full_name", label: "Student" },
+                { key: "phone", label: "Phone" },
+                { key: "guardian_phone", label: "Guardian phone", render: student => student.guardian_phone || "—" },
+                { key: "school", label: "School", render: student => student.school || "—" },
+                { key: "branch", label: "Branch", render: student => <Badge tone="neutral">{student.branch ? branchLabels[student.branch] : "—"}</Badge> },
+                { key: "statusBadge", label: "Status" },
+                { key: "totalDue", label: "Due", align: "right", render: student => student.totalDue > 0 ? <Badge tone="danger">৳ {student.totalDue.toLocaleString("en-US")}</Badge> : `৳ ${student.totalDue.toLocaleString("en-US")}` }
+              ]}
+              actions={student => <Button variant="ghost" onClick={() => openEdit(student)}>Edit</Button>}
+            />
+          )}
+          {!loading && filteredStudents.length > 0 && <p className="mt-4 text-[12px] text-[var(--text-muted)]">Showing {filteredStudents.length} of {students.length} students</p>}
+        </Card>
+      </div>
 
-    <Modal open={filtersOpen} onOpenChange={setFiltersOpen} title="Student filters" description="Narrow the student list." footer={<Button variant="secondary" onClick={() => setFiltersOpen(false)}>Done</Button>}><div className="space-y-4"><Select id="student-branch-filter-mobile" label="Branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)}><option value="all">All branches</option><option value="muktarpara">Muktarpara</option><option value="satpai">Satpai</option><option value="online">Online</option></Select><Select id="student-status-filter-mobile" label="Status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="dropped">Dropped</option></Select></div></Modal>
+      <Modal open={filtersOpen} onOpenChange={setFiltersOpen} title="Student filters" description="Narrow the student list." footer={<Button variant="secondary" onClick={() => setFiltersOpen(false)}>Done</Button>}>
+        <div className="space-y-4">
+          <Select id="student-branch-filter-mobile" label="Branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)}>
+            <option value="all">All branches</option>
+            <option value="muktarpara">Muktarpara</option>
+            <option value="satpai">Satpai</option>
+            <option value="online">Online</option>
+          </Select>
+          <Select id="student-status-filter-mobile" label="Status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="dropped">Dropped</option>
+          </Select>
+        </div>
+      </Modal>
 
-    {modalOpen && <div className="fixed inset-0 z-40 flex items-stretch justify-center bg-[var(--surface)] sm:items-center sm:bg-[var(--overlay-scrim)] sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}><section role="dialog" aria-modal="true" aria-labelledby="student-form-title" className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[var(--surface)] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-3xl sm:rounded-2xl sm:border sm:border-[var(--border)]"><header className="flex shrink-0 items-start justify-between border-b border-[var(--border)] px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-7 sm:pt-6"><div className="min-w-0"><h2 id="student-form-title" className="break-words text-[20px] font-semibold text-[var(--text-primary)]">{editing ? "Edit student" : "Add student"}</h2><p className="mt-1 text-[14px] text-[var(--text-secondary)]">Enter the student details below.</p></div><button onClick={closeModal} aria-label="Close" className="ml-3 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"><X size={20} strokeWidth={1.75}/></button></header>
-      <form onSubmit={saveStudent} className="flex min-h-0 flex-1 flex-col"><div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-7"><div className="grid gap-4 md:grid-cols-2">{editing && <Card className="md:col-span-2"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="break-words text-[18px] font-semibold text-[var(--text-primary)]">{editing.full_name}</p><p className="mt-1 text-[14px] text-[var(--text-secondary)]">{editing.phone}</p></div><div className="flex flex-wrap gap-2"><Badge tone="neutral">{form.branch ? branchLabels[form.branch] : "—"}</Badge><Badge tone={form.status === "active" ? "success" : "neutral"}>{statusLabels[form.status]}</Badge></div></div></Card>}<Input label="Full name" required value={form.full_name} onChange={event => setForm({ ...form, full_name: event.target.value })} className="form-input" placeholder="Student name"/><Input label="Phone" required inputMode="numeric" maxLength={11} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} className="form-input" placeholder="01XXXXXXXXX" helper="11 digits, starting with 01"/><Input label="Guardian phone" inputMode="numeric" maxLength={11} value={form.guardian_phone} onChange={event => setForm({ ...form, guardian_phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} className="form-input" placeholder="01XXXXXXXXX"/><Input label="School" value={form.school} onChange={event => setForm({ ...form, school: event.target.value })} className="form-input" placeholder="School name"/><Select label="Branch" value={form.branch} onChange={event => setForm({ ...form, branch: event.target.value as Branch })}><option value="muktarpara">Muktarpara</option><option value="satpai">Satpai</option><option value="online">Online</option></Select>{editing && <Select label="Status" value={form.status} onChange={event => setForm({ ...form, status: event.target.value as Status })}><option value="active">Active</option><option value="dropped">Dropped</option></Select>}</div>
-      {editing && <StudentEnrollments studentId={editing.id} studentBranch={form.branch}/>}
-      {formError && <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] px-3 py-2.5 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20} strokeWidth={1.75} className="mt-0.5 shrink-0"/><span className="break-words">{formError}</span></div>}
-      {success && <div className="flex items-start gap-2 rounded-lg border border-[var(--status-success-text)]/20 bg-[var(--status-success-bg)] px-3 py-2.5 text-[14px] text-[var(--status-success-text)]"><Check size={20} strokeWidth={1.75} className="mt-0.5 shrink-0"/><span className="break-words">Student added. Now create this student’s login in Supabase using phone@binaryacademy.app</span></div>}
-      </div><footer className="sticky bottom-0 flex shrink-0 gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7"><Button type="button" variant="secondary" onClick={closeModal} className="flex-1">Cancel</Button><Button type="submit" disabled={saving} loading={saving} className="flex-1">{saving ? "Saving…" : editing ? "Save changes" : "Save student"}</Button></footer></form>
-    </section></div>}
-    </main>;
-
+      {modalOpen && (
+        <div className="fixed inset-0 z-40 flex items-stretch justify-center bg-[var(--surface)] sm:items-center sm:bg-[var(--overlay-scrim)] sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="student-form-title" className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[var(--surface)] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-3xl sm:rounded-2xl sm:border sm:border-[var(--border)]">
+            <header className="flex shrink-0 items-start justify-between border-b border-[var(--border)] px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-7 sm:pt-6">
+              <div className="min-w-0">
+                <h2 id="student-form-title" className="break-words text-[20px] font-semibold text-[var(--text-primary)]">{editing ? "Edit student" : "Add student"}</h2>
+                <p className="mt-1 text-[14px] text-[var(--text-secondary)]">Enter the student details below.</p>
+              </div>
+              <button onClick={closeModal} aria-label="Close" className="ml-3 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"><X size={20} strokeWidth={1.75}/></button>
+            </header>
+            <form onSubmit={saveStudent} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-7">
+                <div className="grid gap-4 md:grid-cols-2">
+                  {editing && (
+                    <Card className="md:col-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-words text-[18px] font-semibold text-[var(--text-primary)]">{editing.full_name}</p>
+                          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{editing.phone}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge tone="neutral">{form.branch ? branchLabels[form.branch] : "—"}</Badge>
+                          <Badge tone={form.status === "active" ? "success" : "neutral"}>{statusLabels[form.status]}</Badge>
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+                  <Input label="Full name" required value={form.full_name} onChange={event => setForm({ ...form, full_name: event.target.value })} className="form-input" placeholder="Student name"/>
+                  <Input label="Phone" required inputMode="numeric" maxLength={11} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} className="form-input" placeholder="01XXXXXXXXX" helper="11 digits, starting with 01"/>
+                  <Input label="Guardian phone" inputMode="numeric" maxLength={11} value={form.guardian_phone} onChange={event => setForm({ ...form, guardian_phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} className="form-input" placeholder="01XXXXXXXXX"/>
+                  <Input label="School" value={form.school} onChange={event => setForm({ ...form, school: event.target.value })} className="form-input" placeholder="School name"/>
+                  <Select label="Branch" value={form.branch} onChange={event => setForm({ ...form, branch: event.target.value as Branch })}>
+                    <option value="muktarpara">Muktarpara</option>
+                    <option value="satpai">Satpai</option>
+                    <option value="online">Online</option>
+                  </Select>
+                  {editing && (
+                    <Select label="Status" value={form.status} onChange={event => setForm({ ...form, status: event.target.value as Status })}>
+                      <option value="active">Active</option>
+                      <option value="dropped">Dropped</option>
+                    </Select>
+                  )}
+                </div>
+                {editing && <StudentEnrollments studentId={editing.id} studentBranch={form.branch}/>}
+                {formError && (
+                  <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] px-3 py-2.5 text-[14px] text-[var(--status-danger-text)]">
+                    <AlertCircle size={20} strokeWidth={1.75} className="mt-0.5 shrink-0"/>
+                    <span className="break-words">{formError}</span>
+                  </div>
+                )}
+                {success && (
+                  <div className="flex items-start gap-2 rounded-lg border border-[var(--status-success-text)]/20 bg-[var(--status-success-bg)] px-3 py-2.5 text-[14px] text-[var(--status-success-text)]">
+                    <Check size={20} strokeWidth={1.75} className="mt-0.5 shrink-0"/>
+                    <span className="break-words">Student added. Now create this student's login in Supabase using phone@binaryacademy.app</span>
+                  </div>
+                )}
+              </div>
+              <footer className="sticky bottom-0 flex shrink-0 gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-7">
+                <Button type="button" variant="secondary" onClick={closeModal} className="flex-1">Cancel</Button>
+                <Button type="submit" disabled={saving} loading={saving} className="flex-1">{saving ? "Saving…" : editing ? "Save changes" : "Save student"}</Button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
+  );
 }
 
 function FieldLabel({ children }: { children: string }) { return <label className="mb-1.5 block text-sm font-semibold text-slate-700">{children}</label>; }
