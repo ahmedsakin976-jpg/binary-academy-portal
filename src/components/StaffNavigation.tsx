@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { BookOpen, CalendarCheck, LayoutDashboard, LogOut } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, LayoutDashboard, LogOut } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import AdminNavigation from "@/components/AdminNavigation";
 
@@ -8,6 +8,7 @@ type Props = { role?: "admin" | "teacher"; allowNavigation?: () => boolean };
 const links = [
   { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/teacher/attendance", label: "Attendance", icon: CalendarCheck, end: false },
+  { to: "/teacher/notices", label: "Notices", icon: Bell, end: false },
 ];
 
 export default function StaffNavigation({ role = "teacher", allowNavigation }: Props) {
