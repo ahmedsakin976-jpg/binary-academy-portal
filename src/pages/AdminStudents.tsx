@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Navigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, Plus, Search, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
 import StudentEnrollments from "@/components/StudentEnrollments";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
@@ -99,7 +98,7 @@ export default function AdminStudents() {
     return matchesTerm && (branchFilter === "all" || student.branch === branchFilter) && (statusFilter === "all" || student.status === statusFilter);
   }), [students, search, branchFilter, statusFilter]);
 
-  if (authLoading) return <main className="min-h-screen bg-[var(--page-background)] p-4 md:p-8"><div className="mx-auto max-w-5xl space-y-6"><Skeleton className="h-12 w-48"/><Skeleton className="h-64 w-full"/></div></main>;
+  if (authLoading) return <><div className="mx-auto max-w-5xl space-y-6"><Skeleton className="h-12 w-48"/><Skeleton className="h-64 w-full"/></div></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -132,8 +131,8 @@ export default function AdminStudents() {
   };
 
   return (
-    <main className="min-h-screen overflow-x-clip bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">
-      <AdminNavigation/>
+    <>
+      
       <div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
         <PageHeader title="Students" subtitle="শিক্ষার্থী তালিকা" actions={
           <>
@@ -215,8 +214,8 @@ export default function AdminStudents() {
       </Modal>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-stretch justify-center bg-[var(--surface)] sm:items-center sm:bg-[var(--overlay-scrim)] sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="student-form-title" className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[var(--surface)] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-3xl sm:rounded-2xl sm:border sm:border-[var(--border)]">
+        <div className="fixed inset-0 z-40 flex items-stretch justify-center bg-[var(--surface)] md:items-center md:bg-[var(--overlay-scrim)] md:p-5" onMouseDown={event => { if (event.target === event.currentTarget) closeModal(); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="student-form-title" className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[var(--surface)] shadow-2xl md:h-auto md:max-h-[92dvh] md:max-w-3xl md:rounded-2xl md:border md:border-[var(--border)]">
             <header className="flex shrink-0 items-start justify-between border-b border-[var(--border)] px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-7 sm:pt-6">
               <div className="min-w-0">
                 <h2 id="student-form-title" className="break-words text-[20px] font-semibold text-[var(--text-primary)]">{editing ? "Edit student" : "Add student"}</h2>
@@ -279,7 +278,7 @@ export default function AdminStudents() {
           </section>
         </div>
       )}
-    </main>
+    </>
   );
 }
 

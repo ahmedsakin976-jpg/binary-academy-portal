@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { AlertCircle, Pencil, Pin, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
-import StaffNavigation from "@/components/StaffNavigation";
 import { Badge, Button, Card, Checkbox, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
@@ -46,7 +44,7 @@ export default function StaffNotices() {
 
   useEffect(() => { if (profile?.role === "admin" || profile?.role === "teacher") void load(); }, [profile?.role, load]);
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-12 max-w-5xl"/><Skeleton className="mx-auto mt-5 h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-12 max-w-5xl"/><Skeleton className="mx-auto mt-5 h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin" && profile.role !== "teacher") return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -85,8 +83,8 @@ export default function StaffNotices() {
   };
   const audienceLabel = (notice: Notice) => notice.audience === "batch" ? `Batch: ${batches.find(batch => batch.id === notice.batch_id)?.name ?? "Unavailable"}` : notice.audience === "branch" ? `Branch: ${notice.branch ? branchNames[notice.branch] : "Unavailable"}` : "All students";
 
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">
-    {role === "admin" ? <AdminNavigation/> : <StaffNavigation/>}
+  return <>
+    
     <div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
       <PageHeader title="Notices" actions={<Button onClick={startNew}><Plus size={20}/>New Notice</Button>}/>
       {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20}/><span className="break-words">{error}</span></p>}
@@ -107,5 +105,5 @@ export default function StaffNotices() {
         {error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}
       </form>
     </Modal>
-  </main>;
+  </>;
 }

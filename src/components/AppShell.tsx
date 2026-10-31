@@ -1,0 +1,28 @@
+import { useCallback, useRef, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
+import { useAuth } from "@/auth/AuthContext";
+import AdminNavigation from "@/components/AdminNavigation";
+import StaffNavigation from "@/components/StaffNavigation";
+import StudentNavigation from "@/components/StudentNavigation";
+import { NavigationGuardContext } from "@/components/NavigationGuardContext";
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { profile, loading } = useAuth();
+  const navigationGuard = useRef<(() => boolean) | null>(null);
+  const registerNavigationGuard = useCallback((guard: (() => boolean) | null) => { navigationGuard.current = guard; }, []);
+  const allowNavigation = useCallback(() => navigationGuard.current?.() ?? true, []);
+  const isPublic = pathname === "/" || pathname === "/login" || pathname === "/apply";
+  const isAdmin = !loading && pathname.startsWith("/admin") && profile?.role === "admin";
+  const isTeacher = !loading && pathname.startsWith("/teacher") && profile?.role === "teacher";
+  const isStudent = !loading && pathname.startsWith("/student") && profile?.role === "student";
+
+  return <NavigationGuardContext.Provider value={registerNavigationGuard}>
+    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""}`}>
+      {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
+      {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
+      {isStudent && <StudentNavigation/>}
+      <main className="app-shell-main"><div className="app-shell-content">{children}</div></main>
+    </div>
+  </NavigationGuardContext.Provider>;
+}

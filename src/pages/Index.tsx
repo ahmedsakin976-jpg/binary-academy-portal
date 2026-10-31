@@ -26,7 +26,7 @@ export default function Index() {
     navigate("/", { replace: true });
   };
 
-  return <main className="grid min-h-[100svh] overflow-x-clip bg-[var(--surface)] text-[var(--text-primary)] md:grid-cols-[minmax(360px,.9fr)_1.1fr]">
+  return <div className="grid min-h-[100svh] min-w-0 overflow-x-clip bg-[var(--surface)] text-[var(--text-primary)] md:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
     <section className="flex min-h-[230px] flex-col justify-between bg-[var(--accent-700)] px-5 pb-6 pt-[max(20px,env(safe-area-inset-top))] text-[var(--surface)] sm:px-8 md:min-h-screen md:px-12 md:py-10 lg:px-16">
       <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--surface)] text-[var(--accent-700)]"><BookOpen size={20} strokeWidth={1.75}/></span><span className="text-[16px] font-semibold">Binary Academy</span></div>
       <div className="mt-8 max-w-lg md:my-auto md:py-16"><h1 className="text-[28px] font-semibold leading-tight md:text-[28px]">Learn ICT with concepts,<br className="hidden md:block"/> not memorization.</h1><p lang="bn" className="mt-3 text-[14px] text-[var(--surface)]">মুখস্থ নয়, বুঝে শেখা।</p></div>
@@ -42,5 +42,5 @@ export default function Index() {
         </form><p className="mt-5 text-center text-[12px] text-[var(--text-muted)]">Forgot password? Contact the academy.</p></Card>
       </div>
     </section>
-  </main>;
+  </div>;
 }

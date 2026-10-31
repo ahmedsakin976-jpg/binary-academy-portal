@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
-import StaffNavigation from "@/components/StaffNavigation";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
@@ -50,7 +48,7 @@ export default function StaffClasses() {
   useEffect(() => { if (profile?.role === rolePath) void loadBatches(); }, [profile?.role, rolePath, loadBatches]);
   useEffect(() => { if (profile?.role === rolePath) void loadSessions(); }, [profile?.role, rolePath, loadSessions]);
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
   const startNew = () => { setEditing(null); setForm(blank); setError(""); setFormOpen(true); };
@@ -75,8 +73,8 @@ export default function StaffClasses() {
     else setSessions(rows => rows.filter(row => row.id !== confirmDelete.id));
     setDeletingId(""); setConfirmDelete(null);
   };
-  const staffNav = rolePath === "admin" ? <AdminNavigation/> : <StaffNavigation/>;
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">{staffNav}<div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+
+  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
     <PageHeader title="Classes" actions={<Button onClick={startNew} disabled={!batches.length}><Plus size={20}/>Add class</Button>}/>
     <Card><Select label="Batch" value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select></Card>
     {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20}/><span className="break-words">{error}</span></p>}
@@ -86,5 +84,5 @@ export default function StaffClasses() {
     <form id="class-form" onSubmit={save} className="space-y-4"><Input label="Title" required value={form.title} onChange={event => setForm(current => ({ ...current, title: event.target.value }))}/><Input label="Date and time (Dhaka)" type="datetime-local" required value={form.starts_at} onChange={event => setForm(current => ({ ...current, starts_at: event.target.value }))}/><Input label="Duration (minutes)" type="number" min="1" step="1" required value={form.duration_minutes} onChange={event => setForm(current => ({ ...current, duration_minutes: event.target.value }))}/><Select label="Platform" value={form.platform} onChange={event => setForm(current => ({ ...current, platform: event.target.value as Platform }))}>{platforms.map(platform => <option key={platform} value={platform}>{platform}</option>)}</Select>{form.platform !== "offline" && <Input label="Join link (optional)" type="url" value={form.join_url} onChange={event => setForm(current => ({ ...current, join_url: event.target.value }))} helper="Must start with https://"/>}<Input label="Recording link (optional)" type="url" value={form.recording_url} onChange={event => setForm(current => ({ ...current, recording_url: event.target.value }))} helper="Must start with https://"/><label className="block text-[14px] font-medium text-[var(--text-secondary)]">Note<textarea rows={4} value={form.note} onChange={event => setForm(current => ({ ...current, note: event.target.value }))} className="ds-input mt-1.5 min-h-24 w-full resize-y"/></label>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
   </Modal>
   <Modal open={!!confirmDelete} onOpenChange={open => { if (!open) setConfirmDelete(null); }} title="Delete class?" description={`Delete “${confirmDelete?.title ?? "this session"}”? This cannot be undone.`} footer={<><Button variant="secondary" onClick={() => setConfirmDelete(null)}>Cancel</Button><Button variant="danger" loading={!!deletingId} onClick={() => void remove()}>Delete class</Button></>}>{null}</Modal>
-  </main>;
+  </>;
 }

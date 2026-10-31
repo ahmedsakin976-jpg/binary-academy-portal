@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, Download, Pencil, Plus, Save, Trophy } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
-import StaffNavigation from "@/components/StaffNavigation";
 import { Badge, Button, Card, Checkbox, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton } from "@/components/design-system";
 import { formatDhakaDate } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
@@ -90,7 +88,7 @@ export default function StaffExams() {
   const enteredCount = marks.filter(row => row.is_absent || row.marks.trim() !== "").length;
   const missingCount = Math.max(0, roster.length - enteredCount);
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -137,7 +135,7 @@ export default function StaffExams() {
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${selectedExam.title.replace(/[^a-zA-Z0-9-]+/g, "-")}-results.csv`; anchor.click(); URL.revokeObjectURL(url);
   };
 
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">{rolePath === "admin" ? <AdminNavigation/> : <StaffNavigation/>}<div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
     <PageHeader title="Exams" actions={<Button onClick={startCreate} disabled={!batches.length}><Plus size={20}/>Create exam</Button>}/>
     {error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}
     <Card><Select label="Batch" value={batchId} onChange={event => { setBatchId(event.target.value); setSelectedExam(null); }}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select></Card>
@@ -154,5 +152,5 @@ export default function StaffExams() {
     <form id="exam-form" onSubmit={saveExam} className="space-y-4"><Select label="Batch" required value={examForm.batch_id} onChange={event => setExamForm(current => ({ ...current, batch_id: event.target.value }))}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select><Input label="Title" required value={examForm.title} onChange={event => setExamForm(current => ({ ...current, title: event.target.value }))}/><Input label="Exam date" required type="date" value={examForm.exam_date} onChange={event => setExamForm(current => ({ ...current, exam_date: event.target.value }))}/><Input label="Total marks" required type="number" min="0.01" step="any" value={examForm.total_marks} onChange={event => setExamForm(current => ({ ...current, total_marks: event.target.value }))}/>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
   </Modal>
   <Modal open={!!publishTarget} onOpenChange={open => { if (!open) setPublishTarget(null); }} title={publishTarget?.published ? "Unpublish results?" : "Publish results?"} description={publishTarget?.published ? "Students will no longer see these results." : "Students will be able to see these published results."} footer={<><Button variant="secondary" onClick={() => setPublishTarget(null)}>Cancel</Button><Button loading={publishSaving} onClick={() => void publish()}>{publishTarget?.published ? "Unpublish" : "Publish"}</Button></>}>{null}</Modal>
-  </main>;
+  </>;
 }

@@ -49,7 +49,7 @@ export default function Apply() {
   };
 
   const login = <Link to="/login" className="text-[14px] font-medium text-[var(--accent-700)] underline">Student login</Link>;
-  return <main className="min-h-screen bg-[var(--page-background)] text-[var(--text-primary)]">
+  return <>
     <header className="border-b border-[var(--border)] bg-[var(--surface)]"><div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 md:px-6"><Link to="/apply" className="text-[18px] font-semibold">Binary Academy</Link>{login}</div></header>
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-7 md:px-6 md:py-10">
       <section className="space-y-3"><PageHeader title="HSC ICT coaching, Netrokona" subtitle="এইচএসসি আইসিটি কোচিং"/><p className="max-w-2xl text-[16px] text-[var(--text-secondary)]">Concept-first, storytelling-based coaching in Bangla medium.</p><div className="flex flex-wrap gap-3"><a href="tel:+8801580611996" className="ds-button ds-button-secondary"><Phone size={18}/>Call Binary Academy</a><a href="https://wa.me/8801580611996" target="_blank" rel="noopener noreferrer" className="ds-button ds-button-primary"><MessageCircle size={18}/>WhatsApp</a></div></section>
@@ -69,5 +69,5 @@ export default function Apply() {
       </Card>
       <footer className="flex justify-center pb-6">{login}</footer>
     </div>
-  </main>;
+  </>;
 }

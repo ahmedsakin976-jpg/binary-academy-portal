@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import RoleDashboard from "@/components/RoleDashboard";
+import AppShell from "@/components/AppShell";
 import AdminStudents from "@/pages/AdminStudents";
 import AdminBatches from "@/pages/AdminBatches";
 import AdminPayments from "@/pages/AdminPayments";
@@ -35,7 +36,7 @@ const queryClient = new QueryClient();
 
 function LoginRoute() {
   const { user, profile, loading } = useAuth();
-  if (loading && user) return <main className="grid min-h-screen place-items-center bg-[#f5f8ff] text-sm text-slate-500">Loading…</main>;
+  if (loading && user) return <>Loading…</>;
   if (user && profile) return <Navigate to={`/${profile.role}`} replace />;
   return <Index />;
 }
@@ -47,6 +48,7 @@ const App = () => (
       <Sonner position="top-right" theme="light" />
       <BrowserRouter>
         <AuthProvider>
+          <AppShell>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
             <Route path="/login" element={<LoginRoute />} />
@@ -86,6 +88,7 @@ const App = () => (
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </AppShell>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

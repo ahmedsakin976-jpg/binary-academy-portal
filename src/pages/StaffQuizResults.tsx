@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { AlertCircle, Download, RotateCcw } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
-import StaffNavigation from "@/components/StaffNavigation";
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, ResponsiveList, Skeleton } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
@@ -64,7 +62,7 @@ export default function StaffQuizResults() {
   const notAttempted = roster.filter(student => !attemptIds.has(student.student_id));
   const attemptRows: AttemptRow[] = attempts.map(attempt => ({ ...attempt, full_name: roster.find(student => student.student_id === attempt.student_id)?.full_name ?? "Student", phone: roster.find(student => student.student_id === attempt.student_id)?.phone ?? "" }));
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -82,9 +80,9 @@ export default function StaffQuizResults() {
     else setAttempts(rows => rows.filter(row => row.id !== resetTarget.id));
     setResetting(false); setResetTarget(null);
   };
-  const navigation = rolePath === "admin" ? <AdminNavigation/> : <StaffNavigation/>;
 
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">{navigation}<div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+
+  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
     <PageHeader title={quiz?.title ?? "Quiz results"} actions={<><Link to={`/${rolePath}/quizzes`} className="ds-button ds-button-secondary">Back to quizzes</Link><Button variant="secondary" onClick={exportCsv} disabled={!leaderboard.length}><Download size={18}/>Export CSV</Button></>}/>
     {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={18}/><span className="break-words">{error}</span></p>}
     {loading ? <div className="space-y-3">{[0,1,2].map(item => <Skeleton key={item} className="h-32 w-full"/>)}</div> : !quiz ? <EmptyState title="Quiz unavailable" help="The requested quiz could not be found."/> : <>
@@ -97,5 +95,5 @@ export default function StaffQuizResults() {
     </>}
   </div>
   <Modal open={!!resetTarget} onOpenChange={open => { if (!open) setResetTarget(null); }} title="Reset this attempt?" description={`This permanently deletes ${resetTarget?.full_name ?? "the student's"} attempt and its score. The student may start over if the quiz is still available.`} footer={<><Button variant="secondary" onClick={() => setResetTarget(null)} disabled={resetting}>Cancel</Button><Button variant="danger" loading={resetting} onClick={() => void resetAttempt()}>Delete attempt</Button></>}>{null}</Modal>
-  </main>;
+  </>;
 }

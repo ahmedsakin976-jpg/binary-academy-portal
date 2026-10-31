@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, Download, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
-import StaffNavigation from "@/components/StaffNavigation";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
@@ -51,7 +49,7 @@ export default function StaffMaterials() {
   useEffect(() => { if (profile?.role === rolePath) void loadBatches(); }, [profile?.role, rolePath, loadBatches]);
   useEffect(() => { if (profile?.role === rolePath) void loadMaterials(); }, [profile?.role, rolePath, loadMaterials]);
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
   const resetForm = () => { setTitle(""); setDescription(""); setKind("note"); setExternalUrl(""); setFile(null); setError(""); };
@@ -100,8 +98,8 @@ export default function StaffMaterials() {
     if (signedError || !data?.signedUrl) { fileWindow.close(); setError(signedError?.message ?? "Could not create a download link."); return; }
     fileWindow.location.href = data.signedUrl;
   };
-  const staffNav = rolePath === "admin" ? <AdminNavigation/> : <StaffNavigation/>;
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">{staffNav}<div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+
+  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
     <PageHeader title="Materials" actions={<Button onClick={startNew} disabled={!batches.length}><Plus size={20}/>Add material</Button>}/>
     <Card><Select label="Batch" value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select></Card>
     {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20}/><span className="break-words">{error}</span></p>}
@@ -111,5 +109,5 @@ export default function StaffMaterials() {
     <form id="material-form" onSubmit={save} className="space-y-4"><Input label="Title" required value={title} onChange={event => setTitle(event.target.value)}/><label className="block text-[14px] font-medium text-[var(--text-secondary)]">Description<textarea rows={4} value={description} onChange={event => setDescription(event.target.value)} className="ds-input mt-1.5 min-h-24 w-full resize-y"/></label><Select label="Kind" value={kind} onChange={event => setKind(event.target.value as Kind)}>{kinds.map(value => <option key={value} value={value}>{value}</option>)}</Select><Input label="File (PDF, JPEG, PNG; max 10 MB)" type="file" accept="application/pdf,image/jpeg,image/png" onChange={event => setFile(event.target.files?.[0] ?? null)}/><Input label="External HTTPS link" type="url" value={externalUrl} onChange={event => setExternalUrl(event.target.value)} placeholder="https://…" helper="Provide a file or a link, not both."/>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
   </Modal>
   <Modal open={!!confirmDelete} onOpenChange={open => { if (!open) setConfirmDelete(null); }} title="Delete material?" description={`Delete “${confirmDelete?.title ?? "this material"}”? This cannot be undone.`} footer={<><Button variant="secondary" onClick={() => setConfirmDelete(null)}>Cancel</Button><Button variant="danger" loading={!!deletingId} onClick={() => void remove()}>Delete material</Button></>}>{null}</Modal>
-  </main>;
+  </>;
 }

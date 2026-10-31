@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, Check, LoaderCircle, Save, Users } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import StaffNavigation from "@/components/StaffNavigation";
+import { NavigationGuardContext } from "@/components/NavigationGuardContext";
 import { formatDhakaDate, monthStart, todayInDhaka } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
 
@@ -24,6 +24,7 @@ const branchNames: Record<Branch, string> = { muktarpara: "Muktarpara", satpai: 
 
 export default function StaffAttendance() {
   const { user, profile, loading: authLoading } = useAuth();
+  const registerNavigationGuard = useContext(NavigationGuardContext);
   const location = useLocation();
   const role = profile?.role as Role | undefined;
   const reportMode = location.pathname.endsWith("/report");
@@ -53,7 +54,8 @@ export default function StaffAttendance() {
   const [batchReload, setBatchReload] = useState(0);
 
   const dirty = !reportMode && roster.some(student => marks[student.student_id] !== savedMarks[student.student_id]);
-  const askBeforeLeave = () => !dirty || window.confirm("You have unsaved attendance changes. Leave without saving?");
+  const askBeforeLeave = useCallback(() => !dirty || window.confirm("You have unsaved attendance changes. Leave without saving?"), [dirty]);
+  useEffect(() => { registerNavigationGuard(askBeforeLeave); return () => registerNavigationGuard(null); }, [askBeforeLeave, registerNavigationGuard]);
 
   useEffect(() => {
     if (role !== "admin" && role !== "teacher") return;
@@ -145,7 +147,7 @@ export default function StaffAttendance() {
     return result;
   }, [roster, marks]);
 
-  if (authLoading) return <main className="grid min-h-screen place-items-center"><LoaderCircle className="animate-spin text-blue-600"/></main>;
+  if (authLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin" && profile.role !== "teacher") return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -175,7 +177,7 @@ export default function StaffAttendance() {
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = `attendance-${selectedBatch}-${reportStart}-${reportEnd}.csv`; anchor.click(); URL.revokeObjectURL(url);
   };
 
-  return <main className="min-h-screen overflow-x-clip bg-[#f5f7fb] pb-[calc(6rem+env(safe-area-inset-bottom))] text-slate-900 lg:pl-64 lg:pb-8"><StaffNavigation role={staffRole} allowNavigation={askBeforeLeave}/><div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-10">
+  return <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-10">
     <header className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{staffRole === "admin" ? "Admin" : "Teacher"}</p><h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-bold sm:text-3xl">Attendance <span className="text-sm font-medium text-slate-400">উপস্থিতি</span></h1></div><div className="flex gap-2"><Link to={staffRole === "admin" ? "/admin/attendance" : "/teacher/attendance"} onClick={(event: MouseEvent<HTMLAnchorElement>) => { if (!askBeforeLeave()) event.preventDefault(); }} className={`inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold ${!reportMode ? "bg-blue-600 text-white" : "border bg-white text-slate-600"}`}>Mark</Link><Link to={staffRole === "admin" ? "/admin/attendance/report" : "/teacher/attendance/report"} onClick={(event: MouseEvent<HTMLAnchorElement>) => { if (!askBeforeLeave()) event.preventDefault(); }} className={`inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold ${reportMode ? "bg-blue-600 text-white" : "border bg-white text-slate-600"}`}>Report</Link></div></header>
     {batchError && <Alert error={batchError} retry={() => { setBatchLoading(true); setBatchError(""); setBatchReload(value => value + 1); }}/>}
     {reportMode ? <section className="space-y-4">
@@ -194,7 +196,7 @@ export default function StaffAttendance() {
       {batchLoading || loading ? <LoadingCards/> : batchError ? null : !selectedBatch ? <Empty title="Select an active batch to mark attendance."/> : loadError ? null : roster.length === 0 ? <Empty title="No active students in this batch."/> : <div className="space-y-3">{roster.map(student => <article key={student.student_id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-4"><div className="mb-3 min-w-0 sm:mb-0"><p className="break-words font-bold">{student.full_name}</p><p className="mt-1 break-all text-sm text-slate-500">{student.phone}</p></div><div role="group" aria-label={`Attendance status for ${student.full_name}`} className="grid grid-cols-2 gap-2 sm:flex">{statuses.map(item => <button key={item.value} aria-pressed={marks[student.student_id] === item.value} onClick={() => setStudentMark(student.student_id, item.value)} className={`min-h-11 rounded-xl border px-3 text-sm font-bold transition ${marks[student.student_id] === item.value ? item.selected : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{item.label}</button>)}</div></article>)}</div>}
       {roster.length > 0 && <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur lg:sticky lg:bottom-0 lg:inset-x-auto lg:z-auto lg:mt-5 lg:rounded-2xl lg:border lg:p-4"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 lg:px-0"><p className="hidden text-sm text-slate-500 sm:block">{dirty ? "Unsaved attendance changes" : "All changes saved"}</p><button onClick={() => void saveAttendance()} disabled={saving || !dirty || loading} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto sm:w-auto"><Save size={17}/>{saving ? "Saving…" : "Save attendance"}</button></div></div>}
     </section>}
-  </div></main>;
+  </div>;
 }
 
 function Label({ children }: { children: string }) { return <label className="mb-1.5 block text-sm font-semibold text-slate-700">{children}</label>; }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { AlertCircle, ExternalLink, Phone, UserPlus } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, ResponsiveList, Select, Skeleton, Tabs } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
@@ -38,7 +37,7 @@ export default function AdminInquiries() {
   useEffect(() => { if (profile?.role === "admin") void load(); }, [profile?.role, load]);
   const visible = useMemo(() => rows.filter(row => row.status === status), [rows, status]);
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -69,8 +68,8 @@ export default function AdminInquiries() {
   const admit = (inquiry: Inquiry) => navigate(`/admin/students?admitInquiry=${encodeURIComponent(inquiry.id)}`);
   const listed = visible.map(inquiry => ({ ...inquiry, statusBadge: <Badge tone={statusTone(inquiry.status)}>{inquiry.status}</Badge> }));
 
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">
-    <AdminNavigation/>
+  return <>
+    
     <div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
       <PageHeader title="Inquiries"/>
       {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20}/><span className="break-words">{error}</span><Button variant="ghost" onClick={() => void load()}>Retry</Button></p>}
@@ -101,5 +100,5 @@ export default function AdminInquiries() {
       </Card>}
     </div>
     <Modal open={!!deleteTarget} onOpenChange={open => { if (!open && !deleting) setDeleteTarget(null); }} title="Delete inquiry?" description={`Delete the inquiry from ${deleteTarget?.full_name ?? "this person"}? This cannot be undone.`} footer={<><Button variant="secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>Cancel</Button><Button variant="danger" loading={deleting} onClick={() => void deleteInquiry()}>Delete inquiry</Button></>}>{null}</Modal>
-  </main>;
+  </>;
 }

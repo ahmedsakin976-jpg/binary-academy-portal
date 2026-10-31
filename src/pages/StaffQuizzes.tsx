@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, Pencil, Plus, Settings2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
-import StaffNavigation from "@/components/StaffNavigation";
 import QuizQuestionEditor from "@/components/QuizQuestionEditor";
 import { Badge, Button, Card, Checkbox, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton, Textarea } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
@@ -62,7 +60,7 @@ export default function StaffQuizzes() {
 
   const rows = useMemo(() => quizzes.filter(quiz => (batchFilter === "all" || quiz.batch_id === batchFilter) && (statusFilter === "all" || quiz.status === statusFilter)).map(quiz => ({ ...quiz, batchName: batches.find(batch => batch.id === quiz.batch_id)?.name ?? "Batch unavailable", question_count: questionCounts[quiz.id] ?? 0, attempt_count: attemptCounts[quiz.id] ?? 0, statusBadge: <Badge tone={statusTone(quiz.status)}>{quiz.status}</Badge> })), [quizzes, batches, questionCounts, attemptCounts, batchFilter, statusFilter]);
 
-  if (authLoading) return <main className="min-h-screen p-4 md:p-8"><Skeleton className="mx-auto h-64 max-w-5xl"/></main>;
+  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -92,9 +90,9 @@ export default function StaffQuizzes() {
     setActionLoading(false); setConfirmTarget(null);
   };
   const preview = `Correct within ${form.full_marks_seconds || "0"}s: full marks. Then marks fall steadily to ${form.min_fraction_percent || "0"}% at ${form.per_question_seconds || "0"}s. After ${form.per_question_seconds || "0"}s the question locks and scores 0.${Number(form.negative_marking) > 0 ? ` Incorrect answers lose ${form.negative_marking} marks.` : ""}`;
-  const staffNavigation = rolePath === "admin" ? <AdminNavigation/> : <StaffNavigation/>;
 
-  return <main className="min-h-screen bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8">{staffNavigation}<div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+
+  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
     <PageHeader title="Quizzes" actions={<Button onClick={startNew} disabled={!batches.length}><Plus size={20}/>Create quiz</Button>}/>
     {error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}
     <Card className="grid gap-3 sm:grid-cols-2"><Select label="Filter by batch" value={batchFilter} onChange={event => setBatchFilter(event.target.value)}><option value="all">All batches</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select><Select label="Filter by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="closed">Closed</option></Select></Card>
@@ -105,5 +103,5 @@ export default function StaffQuizzes() {
     <form id="quiz-form" onSubmit={saveQuiz} className="space-y-4"><Select label="Batch" required value={form.batch_id} onChange={event => setForm(current => ({ ...current, batch_id: event.target.value }))}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select><Input label="Title" required value={form.title} onChange={event => setForm(current => ({ ...current, title: event.target.value }))}/><Textarea label="Description" rows={3} value={form.description} onChange={event => setForm(current => ({ ...current, description: event.target.value }))}/><Input label="Opens at (Dhaka)" type="datetime-local" required value={form.opens_at} onChange={event => setForm(current => ({ ...current, opens_at: event.target.value }))}/><Input label="Closes at (Dhaka)" type="datetime-local" required value={form.closes_at} onChange={event => setForm(current => ({ ...current, closes_at: event.target.value }))}/><div className="grid gap-4 sm:grid-cols-2"><Input label="Seconds per question" type="number" min="1" step="1" required value={form.per_question_seconds} onChange={event => setForm(current => ({ ...current, per_question_seconds: event.target.value }))}/><Input label="Full marks within (seconds)" type="number" min="0" step="1" required value={form.full_marks_seconds} onChange={event => setForm(current => ({ ...current, full_marks_seconds: event.target.value }))}/><Input label="Marks at time limit (%)" type="number" min="0" max="100" step="any" required value={form.min_fraction_percent} onChange={event => setForm(current => ({ ...current, min_fraction_percent: event.target.value }))}/><Input label="Negative marking" type="number" min="0" step="any" required value={form.negative_marking} onChange={event => setForm(current => ({ ...current, negative_marking: event.target.value }))}/><Input label="Grace seconds" type="number" min="0" step="1" required value={form.grace_seconds} onChange={event => setForm(current => ({ ...current, grace_seconds: event.target.value }))}/></div><Checkbox label="Shuffle questions" checked={form.shuffle_questions} onChange={event => setForm(current => ({ ...current, shuffle_questions: event.target.checked }))}/><Select label="Show answers" value={form.show_answers_after} onChange={event => setForm(current => ({ ...current, show_answers_after: event.target.value as ShowAnswers }))}><option value="never">Never</option><option value="after_close">After close</option><option value="immediately">Immediately</option></Select><Card title="Scoring preview"><p className="text-[14px] text-[var(--text-secondary)]">{preview}</p></Card>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
   </Modal>
   <Modal open={!!confirmTarget} onOpenChange={open => { if (!open) setConfirmTarget(null); }} title={confirmTarget?.action === "publish" ? "Publish quiz?" : "Close quiz?"} description={confirmTarget?.action === "publish" ? "Students can start when the quiz opens. Questions and scoring settings lock as soon as a student starts." : "Any student still in progress will be finished with 0 for unanswered questions."} footer={<><Button variant="secondary" onClick={() => setConfirmTarget(null)}>Cancel</Button><Button loading={actionLoading} onClick={() => void runAction()}>{confirmTarget?.action === "publish" ? "Publish quiz" : "Close quiz"}</Button></>}>{null}</Modal>
-  </main>;
+  </>;
 }

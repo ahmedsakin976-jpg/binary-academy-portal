@@ -65,7 +65,7 @@ export default function StudentAttendance() {
   const percentage = denominator > 0 ? (summary.present + summary.late) / denominator * 100 : 0;
   const todayMonth = todayInDhaka().slice(0, 7);
 
-  if (authLoading || portalLoading) return <main className="grid min-h-60 place-items-center"><LoaderCircle className="animate-spin text-blue-600"/></main>;
+  if (authLoading || portalLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "student") return <Navigate to={`/${profile.role}`} replace/>;
   if (!studentId) return <section className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">{portalError || "Student profile not found. Please contact Binary Academy."}</section>;

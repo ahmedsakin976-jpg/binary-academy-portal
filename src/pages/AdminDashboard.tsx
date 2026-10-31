@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { AlertCircle, ArrowRight, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import AdminNavigation from "@/components/AdminNavigation";
 import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatCard } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
@@ -33,7 +32,7 @@ export default function AdminDashboard() {
   }, []);
   useEffect(() => { if (profile?.role === "admin") void refresh(); }, [profile?.role, refresh]);
 
-  if (authLoading) return <main className="min-h-screen bg-[var(--page-background)] p-4 md:p-8"><div className="mx-auto max-w-5xl space-y-6"><Skeleton className="h-12 w-48"/><div className="grid grid-cols-2 gap-4 md:grid-cols-3">{[0,1,2,3,4,5].map(item => <Skeleton key={item} className="h-28"/>)}</div><Skeleton className="h-72 w-full"/></div></main>;
+  if (authLoading) return <><div className="mx-auto max-w-5xl space-y-6"><Skeleton className="h-12 w-48"/><div className="grid grid-cols-2 gap-4 md:grid-cols-3">{[0,1,2,3,4,5].map(item => <Skeleton key={item} className="h-28"/>)}</div><Skeleton className="h-72 w-full"/></div></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
 
@@ -47,12 +46,12 @@ export default function AdminDashboard() {
   ] as const;
   const chartMax = Math.max(1, ...stats.monthly_collection.map(item => Number(item.total)));
 
-  return <main className="min-h-screen overflow-x-clip bg-[var(--page-background)] pb-[calc(80px+env(safe-area-inset-bottom))] text-[var(--text-primary)] md:pb-8"><AdminNavigation/><div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8"><PageHeader title="Dashboard" subtitle="ড্যাশবোর্ড" actions={<Button variant="secondary" onClick={() => void refresh()} disabled={loading} loading={loading}><RefreshCw size={20} strokeWidth={1.75}/>Refresh</Button>}/>
+  return <><div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8"><PageHeader title="Dashboard" subtitle="ড্যাশবোর্ড" actions={<Button variant="secondary" onClick={() => void refresh()} disabled={loading} loading={loading}><RefreshCw size={20} strokeWidth={1.75}/>Refresh</Button>}/>
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-[14px] text-[var(--status-danger-text)]"><span className="flex items-center gap-2"><AlertCircle size={20} strokeWidth={1.75}/>{error}</span><Button variant="ghost" onClick={() => void refresh()}>Retry</Button></div>}
     <section className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">{statsCards.map(card => { const stat = <StatCard label={card.label} value={loading ? <Skeleton className="h-8 w-28"/> : card.value} helper={card.kind === "pending" && !loading ? formatMoney(stats.pending_payments_amount) : undefined}/>; return card.label === "Pending Payments" ? <Link key={card.label} to="/admin/payments?status=pending" className="rounded-xl focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]">{stat}</Link> : <div key={card.label}>{stat}</div>; })}</section>
     <div className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]"><Card title="Monthly collection" action={<span className="text-[12px] text-[var(--text-secondary)]">Last 6 months · BDT</span>} className="min-w-0"><div className="mb-2 text-[12px] text-[var(--text-muted)]">Monthly totals</div>{loading ? <div className="space-y-3 pt-4">{[0,1,2,3].map(item => <Skeleton key={item} className="h-8 w-full"/>)}</div> : stats.monthly_collection.length === 0 ? <EmptyState title="No collection data available" help="Collection totals will appear here."/> : <div className="relative mt-2 h-56"><div aria-hidden="true" className="absolute inset-0 flex flex-col justify-between"><div className="border-t border-[var(--border)]"/><div className="border-t border-[var(--border)]"/><div className="border-t border-[var(--border)]"/><div className="border-t border-[var(--border)]"/></div><div className="relative z-10 flex h-full items-end gap-2 sm:gap-4">{stats.monthly_collection.map(item => { const amount = Number(item.total); const height = amount === 0 ? 3 : Math.max(8, amount / chartMax * 100); const label = monthLabel(item.month); return <div key={item.month} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2"><div className="flex h-44 w-full items-end"><div title={formatMoney(amount)} className="w-full rounded-t-md bg-[var(--accent-600)] transition-[height] duration-150" style={{ height: `${height}%` }}/></div><span className="max-w-full truncate text-[12px] text-[var(--text-secondary)]">{label}</span></div>; })}</div></div>}</Card>
       <Card title="Top dues" action={<Link to="/admin/dues" className="inline-flex min-h-10 items-center gap-1 text-[14px] font-medium text-[var(--accent-700)]">View all <ArrowRight size={20} strokeWidth={1.75}/></Link>} className="min-w-0">{loading ? <div className="space-y-3">{[0,1,2,3,4].map(item => <Skeleton key={item} className="h-14 w-full"/>)}</div> : topDues.length === 0 ? <EmptyState title="No dues to show" help="Everyone is paid up."/> : <div className="divide-y divide-[var(--border)]">{topDues.map(row => <Link key={row.student_id} to={`/admin/students?student=${encodeURIComponent(row.student_id)}`} className="flex min-h-14 items-center justify-between gap-3 py-3 hover:bg-[var(--page-background)]"><div className="min-w-0"><p className="break-words text-[14px] font-medium text-[var(--text-primary)]">{row.full_name}</p><p className="mt-1 truncate text-[12px] text-[var(--text-secondary)]">{row.course_name} · {row.batch_name}</p></div><Badge tone="danger">{formatMoney(row.due)}</Badge></Link>)}</div>}</Card></div>
-  </div></main>;
+  </div></>;
 }
 
 function formatMoney(value: number) { return `৳ ${Number(value || 0).toLocaleString("en-US")}`; }
