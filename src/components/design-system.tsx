@@ -1,4 +1,5 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, useState, isValidElement, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Check, ChevronDown, LoaderCircle, MoreHorizontal, X, type LucideIcon } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
@@ -40,12 +41,55 @@ export function StatCard({ label, value, helper, tone }: { label: string; value:
 }
 
 export type ResponsiveColumn<T> = { key: keyof T & string; label: string; render?: (row: T) => ReactNode; align?: "left" | "right" };
+
+function RowActionsMenu({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node) && !buttonRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const closeOnScroll = () => setOpen(false);
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnKey);
+    window.addEventListener("scroll", closeOnScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnKey);
+      window.removeEventListener("scroll", closeOnScroll, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !buttonRef.current || !menuRef.current) return;
+    const anchor = buttonRef.current.getBoundingClientRect();
+    const menu = menuRef.current.getBoundingClientRect();
+    const below = window.innerHeight - anchor.bottom;
+    const preferredTop = below >= menu.height || anchor.top < menu.height ? anchor.bottom + 4 : anchor.top - menu.height - 4;
+    setPosition({
+      top: Math.max(8, Math.min(preferredTop, window.innerHeight - menu.height - 8)),
+      left: Math.max(8, Math.min(anchor.right - menu.width, window.innerWidth - menu.width - 8)),
+    });
+  }, [open, children]);
+
+  return <>
+    <button ref={buttonRef} type="button" aria-label="Row actions" aria-expanded={open} onClick={() => setOpen(value => !value)} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"><MoreHorizontal size={20} strokeWidth={1.75}/></button>
+    {open && createPortal(<div ref={menuRef} className="soft-shadow fixed z-[100] min-w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2" style={{ top: position.top, left: position.left }}>{children}</div>, document.body)}
+  </>;
+}
+
 export function ResponsiveList<T extends object>({ rows, columns, rowKey, primary, status, actions, empty = "No records to show." }: { rows: T[]; columns: ResponsiveColumn<T>[]; rowKey: (row: T) => string; primary: keyof T & string; status?: keyof T & string; actions?: (row: T) => ReactNode; empty?: string }) {
-  const renderValue = (row: T, column: ResponsiveColumn<T>) => column.render ? column.render(row) : String((row as Record<string, unknown>)[column.key] ?? "—");
+  const primitiveValue = (value: unknown): ReactNode => value == null ? "—" : isValidElement(value) ? value : typeof value === "string" || typeof value === "number" ? value : "—";
+  const renderValue = (row: T, column: ResponsiveColumn<T>) => column.render ? column.render(row) : primitiveValue((row as Record<string, unknown>)[column.key]);
   const primaryColumn = columns.find(column => column.key === primary);
   const statusColumn = status ? columns.find(column => column.key === status) : undefined;
   if (!rows.length) return <EmptyState title={empty}/>;
-  return <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"><div className="hidden overflow-x-auto md:block"><table className="ds-table w-full border-collapse"><thead><tr>{columns.map(column => <th key={column.key} className={column.align === "right" ? "text-right" : ""}>{column.label}</th>)}{actions && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{rows.map(row => <tr key={rowKey(row)} className="border-t border-[var(--border)]">{columns.map(column => <td key={column.key} className={column.align === "right" ? "text-right tabular-nums" : ""}>{renderValue(row, column)}</td>)}{actions && <td className="w-14 text-right"><details className="relative inline-block"><summary aria-label="Row actions" className="grid min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"><MoreHorizontal size={20} strokeWidth={1.75}/></summary><div className="soft-shadow absolute right-0 z-10 min-w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2">{actions(row)}</div></details></td>}</tr>)}</tbody></table></div><div className="divide-y divide-[var(--border)] md:hidden">{rows.map(row => <article key={rowKey(row)} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 text-[16px] font-medium text-[var(--text-primary)]">{primaryColumn ? renderValue(row, primaryColumn) : String((row as Record<string, unknown>)[primary] ?? "—")}</div>{status && <div>{statusColumn ? renderValue(row, statusColumn) : (row as Record<string, unknown>)[status] as ReactNode}</div>}{actions && <details className="relative"><summary aria-label="Row actions" className="grid min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-lg"><MoreHorizontal size={20} strokeWidth={1.75}/></summary><div className="soft-shadow absolute right-0 z-10 min-w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2">{actions(row)}</div></details>}</div><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">{columns.filter(column => column.key !== primary && column.key !== status).map(column => <div key={column.key} className="min-w-0"><dt className="text-[12px] text-[var(--text-muted)]">{column.label}</dt><dd className={cn("break-words text-[14px] text-[var(--text-secondary)]", column.align === "right" && "tabular-nums")}>{renderValue(row, column)}</dd></div>)}</dl></article>)}</div></div>;
+  return <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)]"><div className="hidden overflow-x-auto overflow-y-visible md:block"><table className="ds-table w-full border-collapse"><thead><tr>{columns.map(column => <th key={column.key} className={column.align === "right" ? "text-right" : ""}>{column.label}</th>)}{actions && <th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{rows.map(row => <tr key={rowKey(row)} className="border-t border-[var(--border)]">{columns.map(column => <td key={column.key} className={column.align === "right" ? "text-right tabular-nums" : ""}>{renderValue(row, column)}</td>)}{actions && <td className="w-14 text-right"><RowActionsMenu>{actions(row)}</RowActionsMenu></td>}</tr>)}</tbody></table></div><div className="divide-y divide-[var(--border)] md:hidden">{rows.map(row => <article key={rowKey(row)} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0 text-[16px] font-medium text-[var(--text-primary)]">{primaryColumn ? renderValue(row, primaryColumn) : primitiveValue((row as Record<string, unknown>)[primary])}</div>{status && <div>{statusColumn ? renderValue(row, statusColumn) : primitiveValue((row as Record<string, unknown>)[status])}</div>}{actions && <RowActionsMenu>{actions(row)}</RowActionsMenu>}</div><dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">{columns.filter(column => column.key !== primary && column.key !== status).map(column => <div key={column.key} className="min-w-0"><dt className="text-[12px] text-[var(--text-muted)]">{column.label}</dt><dd className={cn("break-words text-[14px] text-[var(--text-secondary)]", column.align === "right" && "tabular-nums")}>{renderValue(row, column)}</dd></div>)}</dl></article>)}</div></div>;
 }
 
 export function Tabs({ value, onChange, items }: { value: string; onChange: (value: string) => void; items: { value: string; label: string }[] }) {
