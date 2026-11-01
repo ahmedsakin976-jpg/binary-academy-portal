@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthContext";
 import StudentEnrollments from "@/components/StudentEnrollments";
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
+import { ADMIN_FUNCTION } from "@/lib/adminFunction";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Status = "active" | "dropped";
@@ -124,11 +125,11 @@ export default function AdminStudents() {
     const action = loginConfirm;
     setLoginConfirm(null); setLoginBusy(true); setLoginError("");
     if (action === "bulk") {
-      const { data, error } = await supabase.functions.invoke("admin-users", { body: { action: "create_missing" } });
+      const { data, error } = await supabase.functions.invoke(ADMIN_FUNCTION, { body: { action: "create_missing" } });
       if (error || data?.error) setLoginError(data?.error ?? error?.message ?? "Could not create student logins.");
       else { setBulkResult(data); await loadLoginStatuses(); }
     } else if (editing && action) {
-      const { data, error } = await supabase.functions.invoke("admin-users", { body: { action, student_id: editing.id } });
+      const { data, error } = await supabase.functions.invoke(ADMIN_FUNCTION, { body: { action, student_id: editing.id } });
       if (error || data?.error) setLoginError(data?.error ?? error?.message ?? "Could not update this login.");
       else { setLoginResult(data); await loadLoginStatuses(); }
     }
