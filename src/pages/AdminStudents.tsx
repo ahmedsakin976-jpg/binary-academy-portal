@@ -187,7 +187,7 @@ export default function AdminStudents() {
                 { key: "guardian_phone", label: "Guardian phone", render: student => student.guardian_phone || "—" },
                 { key: "school", label: "School", render: student => student.school || "—" },
                 { key: "branch", label: "Branch", render: student => <Badge tone="neutral">{student.branch ? branchLabels[student.branch] : "—"}</Badge> },
-                { key: "statusBadge", label: "Status" },
+                { key: "statusBadge", label: "Status", render: student => <Badge tone={student.status === "active" ? "success" : "neutral"}>{statusLabels[student.status]}</Badge> },
                 { key: "totalDue", label: "Due", align: "right", render: student => student.totalDue > 0 ? <Badge tone="danger">৳ {student.totalDue.toLocaleString("en-US")}</Badge> : `৳ ${student.totalDue.toLocaleString("en-US")}` }
               ]}
               actions={student => <Button variant="ghost" onClick={() => openEdit(student)}>Edit</Button>}
