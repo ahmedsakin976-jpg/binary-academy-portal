@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, ArrowDown, ArrowUp, Check, Download, Plus, Trash2, Upload } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, Check, Clipboard, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, Skeleton, Textarea } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
@@ -7,32 +7,10 @@ type Option = "a" | "b" | "c" | "d";
 type QuizQuestion = { id: string; quiz_id: string; sort_order: number; question: string; option_a: string; option_b: string; option_c: string; option_d: string; marks: number };
 type AnswerKey = { question_id: string; correct_option: Option; explanation: string | null };
 type QuestionForm = { question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct_option: Option; explanation: string; marks: string };
-type CsvItem = Omit<QuestionForm, "correct_option" | "marks"> & { correct_option: Option; marks: number; row: number; errors: string[] };
+type JsonItem = { question: string; options: [string, string, string, string]; correct: Option; explanation: string; marks: number; errors: string[] };
 const blank: QuestionForm = { question: "", option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "a", explanation: "", marks: "1" };
-const headers = ["question", "option_a", "option_b", "option_c", "option_d", "correct", "explanation", "marks"];
 const optionNames: Option[] = ["a", "b", "c", "d"];
-
-function parseCsv(text: string) {
-  const rows: string[][] = [];
-  let row: string[] = []; let cell = ""; let quoted = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (char === '"') {
-      if (quoted && text[index + 1] === '"') { cell += '"'; index++; }
-      else quoted = !quoted;
-    } else if (char === "," && !quoted) { row.push(cell); cell = ""; }
-    else if ((char === "\n" || char === "\r") && !quoted) {
-      if (char === "\r" && text[index + 1] === "\n") index++;
-      row.push(cell); cell = "";
-      if (row.some(value => value.trim())) rows.push(row);
-      row = [];
-    } else cell += char;
-  }
-  if (quoted) return { rows: [], error: "The CSV contains an unmatched quote." };
-  row.push(cell);
-  if (row.some(value => value.trim())) rows.push(row);
-  return { rows, error: "" };
-}
+const exampleJson = JSON.stringify({ questions: [{ question: "What is 2 + 2?", options: ["3", "4", "5", "6"], correct: "b", explanation: "Two plus two equals four.", marks: 1 }] }, null, 2);
 
 export default function QuizQuestionEditor({ quizId }: { quizId: string }) {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -46,9 +24,13 @@ export default function QuizQuestionEditor({ quizId }: { quizId: string }) {
   const [form, setForm] = useState<QuestionForm>(blank);
   const [deleteTarget, setDeleteTarget] = useState<QuizQuestion | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [csvPreview, setCsvPreview] = useState<CsvItem[]>([]);
-  const [csvError, setCsvError] = useState("");
+  const [jsonText, setJsonText] = useState("");
+  const [jsonPreview, setJsonPreview] = useState<JsonItem[]>([]);
+  const [jsonError, setJsonError] = useState("");
+  const [jsonNotice, setJsonNotice] = useState("");
+  const [showExample, setShowExample] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importSuccess, setImportSuccess] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -111,56 +93,94 @@ export default function QuizQuestionEditor({ quizId }: { quizId: string }) {
     if (first.error || second.error) setError(first.error?.message ?? second.error?.message ?? "Could not reorder questions.");
     else await load();
   };
-  const downloadTemplate = () => {
-    const url = URL.createObjectURL(new Blob([`${headers.join(",")}\r\n`], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = "quiz-question-template.csv"; link.click(); URL.revokeObjectURL(url);
-  };
-  const previewCsv = async (file: File | undefined) => {
-    setCsvPreview([]); setCsvError("");
-    if (!file) return;
-    const parsed = parseCsv(await file.text());
-    if (parsed.error) { setCsvError(parsed.error); return; }
-    if (!parsed.rows.length) { setCsvError("The CSV is empty."); return; }
-    const fileHeaders = parsed.rows[0].map(value => value.trim().toLowerCase());
-    if (headers.some(header => !fileHeaders.includes(header))) { setCsvError(`CSV headers must include: ${headers.join(", ")}.`); return; }
-    const col = (record: string[], name: string) => record[fileHeaders.indexOf(name)]?.trim() ?? "";
-    const dataRows = parsed.rows.slice(1);
-    if (dataRows.length > 200) { setCsvError("A maximum of 200 questions can be imported at once."); return; }
-    const preview = dataRows.map((record, index) => {
-      const correct = col(record, "correct").toLowerCase(); const points = Number(col(record, "marks")); const errors: string[] = [];
-      if (!col(record, "question")) errors.push("Question is required.");
-      for (const option of ["option_a", "option_b", "option_c", "option_d"]) if (!col(record, option)) errors.push(`${option} is required.`);
-      if (!optionNames.includes(correct as Option)) errors.push("Correct must be a, b, c, or d.");
-      if (!col(record, "marks") || !Number.isFinite(points) || points <= 0) errors.push("Marks must be greater than zero.");
-      return { question: col(record, "question"), option_a: col(record, "option_a"), option_b: col(record, "option_b"), option_c: col(record, "option_c"), option_d: col(record, "option_d"), correct_option: optionNames.includes(correct as Option) ? correct as Option : "a", explanation: col(record, "explanation"), marks: points, row: index + 2, errors };
-    });
-    setCsvPreview(preview);
-  };
-  const importQuestions = async () => {
-    if (!csvPreview.length || csvPreview.some(item => item.errors.length)) return;
-    setImporting(true); setCsvError("");
-    const { data, error: insertError } = await supabase.from("quiz_questions").insert(csvPreview.map((item, index) => ({ quiz_id: quizId, sort_order: questions.length + index + 1, question: item.question, option_a: item.option_a, option_b: item.option_b, option_c: item.option_c, option_d: item.option_d, marks: item.marks }))).select("id");
-    if (insertError || !data) { setCsvError(insertError?.message ?? "Could not import questions."); setImporting(false); return; }
-    const inserted = data as { id: string }[];
-    const { error: keyError } = await supabase.from("quiz_answer_keys").insert(inserted.map((row, index) => ({ question_id: row.id, correct_option: csvPreview[index].correct_option, explanation: csvPreview[index].explanation || null })));
-    if (keyError) {
-      const ids = inserted.map(row => row.id);
-      await supabase.from("quiz_answer_keys").delete().in("question_id", ids);
-      await supabase.from("quiz_questions").delete().in("id", ids);
-      setCsvError(`${keyError.message} Imported questions were rolled back.`); setImporting(false); return;
+
+  const checkJson = () => {
+    setJsonError(""); setJsonNotice(""); setJsonPreview([]);
+    let source = jsonText.replace(/^\uFEFF/, "").trim();
+    source = source.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    let decoded: unknown;
+    try { decoded = JSON.parse(source); }
+    catch (parseError) {
+      const parserMessage = parseError instanceof Error ? parseError.message : "The JSON could not be read.";
+      setJsonError(`${parserMessage} Check for a missing quote, comma or bracket.`); return;
     }
-    setImporting(false); setImportOpen(false); setCsvPreview([]); await load();
+    const entries = Array.isArray(decoded) ? decoded : decoded && typeof decoded === "object" && Array.isArray((decoded as { questions?: unknown }).questions) ? (decoded as { questions: unknown[] }).questions : null;
+    if (!entries) { setJsonError('JSON must be an array of questions or an object with a "questions" array.'); return; }
+    if (entries.length > 200) setJsonError("A maximum of 200 questions can be imported at once.");
+    const preview: JsonItem[] = entries.map((entry, index) => {
+      const errors: string[] = [];
+      const item = entry && typeof entry === "object" && !Array.isArray(entry) ? entry as Record<string, unknown> : {};
+      const question = typeof item.question === "string" ? item.question.trim() : "";
+      if (!question) errors.push(`Question ${index + 1}: question must be a non-empty string`);
+      const rawOptions = Array.isArray(item.options) ? item.options : [];
+      if (rawOptions.length !== 4 || rawOptions.some(option => typeof option !== "string" || !option.trim())) errors.push(`Question ${index + 1}: options must contain exactly 4 non-empty strings`);
+      const options = [0, 1, 2, 3].map(optionIndex => typeof rawOptions[optionIndex] === "string" ? rawOptions[optionIndex].trim() : "") as [string, string, string, string];
+      const correctText = typeof item.correct === "string" ? item.correct.toLowerCase().trim() : "";
+      if (!optionNames.includes(correctText as Option)) errors.push(`Question ${index + 1}: correct must be a, b, c, or d`);
+      const marks = item.marks === undefined ? 1 : item.marks;
+      if (typeof marks !== "number" || !Number.isFinite(marks) || marks <= 0) errors.push(`Question ${index + 1}: marks must be a number above 0`);
+      if (item.explanation !== undefined && typeof item.explanation !== "string") errors.push(`Question ${index + 1}: explanation must be a string`);
+      return { question, options, correct: optionNames.includes(correctText as Option) ? correctText as Option : "a", explanation: typeof item.explanation === "string" ? item.explanation.trim() : "", marks: typeof marks === "number" ? marks : 1, errors };
+    });
+    const seen = new Set<string>();
+    const duplicates = preview.filter(item => { const key = item.question; if (!key || !seen.has(key)) { if (key) seen.add(key); return false; } return true; }).length;
+    setJsonPreview(preview);
+    if (duplicates) setJsonNotice(`${duplicates} exact duplicate question${duplicates === 1 ? "" : "s"} found. This is a warning; duplicates can still be imported.`);
   };
 
-  const validImport = csvPreview.length > 0 && csvPreview.every(item => item.errors.length === 0);
-  return <Card title="Questions" action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={downloadTemplate}><Download size={18}/>CSV template</Button><Button variant="secondary" onClick={() => { setCsvPreview([]); setCsvError(""); setImportOpen(true); }}><Upload size={18}/>Import CSV</Button><Button onClick={startNew}><Plus size={18}/>Add</Button></div>}>
+  const importQuestions = async () => {
+    if (!jsonPreview.length || jsonPreview.some(item => item.errors.length) || jsonPreview.length > 200) return;
+    setImporting(true); setJsonError(""); setImportSuccess("");
+    const insertedIds: string[] = [];
+    let nextOrder = questions.reduce((highest, question) => Math.max(highest, question.sort_order), 0) + 1;
+    for (let offset = 0; offset < jsonPreview.length; offset += 50) {
+      const chunk = jsonPreview.slice(offset, offset + 50);
+      const { data, error: questionError } = await supabase.from("quiz_questions").insert(chunk.map((item, index) => ({ quiz_id: quizId, sort_order: nextOrder + index, question: item.question, option_a: item.options[0], option_b: item.options[1], option_c: item.options[2], option_d: item.options[3], marks: item.marks }))).select("id");
+      if (questionError || !data) {
+        if (insertedIds.length) {
+          await supabase.from("quiz_answer_keys").delete().in("question_id", insertedIds);
+          await supabase.from("quiz_questions").delete().in("id", insertedIds);
+        }
+        const message = questionError?.message ?? "Could not import questions.";
+        setJsonError(/attempt/i.test(message) ? "This quiz has already been started by students, so questions can no longer be changed." : message);
+        setImporting(false); return;
+      }
+      const newRows = data as { id: string }[];
+      insertedIds.push(...newRows.map(row => row.id));
+      const { error: keyError } = await supabase.from("quiz_answer_keys").insert(newRows.map((row, index) => ({ question_id: row.id, correct_option: chunk[index].correct, explanation: chunk[index].explanation || null })));
+      if (keyError) {
+        await supabase.from("quiz_answer_keys").delete().in("question_id", insertedIds);
+        await supabase.from("quiz_questions").delete().in("id", insertedIds);
+        setJsonError(/attempt/i.test(keyError.message) ? "This quiz has already been started by students, so questions can no longer be changed." : keyError.message);
+        setImporting(false); return;
+      }
+      nextOrder += chunk.length;
+    }
+    setImportSuccess(`${jsonPreview.length} questions imported`);
+    setImporting(false); await load();
+  };
+
+  const validCount = jsonPreview.filter(item => item.errors.length === 0).length;
+  const invalidCount = jsonPreview.length - validCount;
+  const totalMarks = jsonPreview.reduce((total, item) => total + (item.errors.length === 0 ? item.marks : 0), 0);
+  const validImport = jsonPreview.length > 0 && invalidCount === 0 && jsonPreview.length <= 200;
+  return <Card title="Questions" action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => { setJsonPreview([]); setJsonError(""); setJsonNotice(""); setImportSuccess(""); setImportOpen(true); }}><Clipboard size={18}/>Add questions from JSON</Button><Button onClick={startNew}><Plus size={18}/>Add</Button></div>}>
     {error && <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={18}/>{error}</p>}
-    {loading ? <div className="space-y-2">{[0,1,2].map(item => <Skeleton key={item} className="h-20 w-full"/>)}</div> : questions.length === 0 ? <EmptyState title="No questions yet" help="Add a question or import a CSV."/> : <div className="space-y-2">{questions.map((question, index) => <div key={question.id} className="rounded-lg border border-[var(--border)] p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="font-medium">{index + 1}. {question.question}</p><div className="mt-2 grid gap-1 text-[14px] text-[var(--text-secondary)] sm:grid-cols-2">{optionNames.map(option => { const value = question[`option_${option}` as "option_a" | "option_b" | "option_c" | "option_d"]; const correct = answerKeys[question.id]?.correct_option === option; return <p key={option} className="break-words">{option.toUpperCase()}. {value} {correct && <Badge tone="success"><span className="inline-flex items-center gap-1"><Check size={14}/>Correct</span></Badge>}</p>; })}</div><p className="mt-1 text-[12px] text-[var(--text-muted)]">{question.marks} marks{answerKeys[question.id]?.explanation ? ` · ${answerKeys[question.id].explanation}` : ""}</p></div><div className="flex gap-1"><Button variant="ghost" aria-label="Move up" disabled={index === 0} onClick={() => void reorder(question, -1)}><ArrowUp size={18}/></Button><Button variant="ghost" aria-label="Move down" disabled={index === questions.length - 1} onClick={() => void reorder(question, 1)}><ArrowDown size={18}/></Button><Button variant="secondary" onClick={() => startEdit(question)}>Edit</Button><Button variant="danger" aria-label="Delete question" onClick={() => setDeleteTarget(question)}><Trash2 size={18}/></Button></div></div></div>)}</div>}
+    {loading ? <div className="space-y-2">{[0,1,2].map(item => <Skeleton key={item} className="h-20 w-full"/>)}</div> : questions.length === 0 ? <EmptyState title="No questions yet" help="Add a question or paste JSON to import."/> : <div className="space-y-2">{questions.map((question, index) => <div key={question.id} className="rounded-lg border border-[var(--border)] p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="font-medium">{index + 1}. {question.question}</p><div className="mt-2 grid gap-1 text-[14px] text-[var(--text-secondary)] sm:grid-cols-2">{optionNames.map(option => { const value = question[`option_${option}` as "option_a" | "option_b" | "option_c" | "option_d"]; const correct = answerKeys[question.id]?.correct_option === option; return <p key={option} className="break-words">{option.toUpperCase()}. {value} {correct && <Badge tone="success"><span className="inline-flex items-center gap-1"><Check size={14}/>Correct</span></Badge>}</p>; })}</div><p className="mt-1 text-[12px] text-[var(--text-muted)]">{question.marks} marks{answerKeys[question.id]?.explanation ? ` · ${answerKeys[question.id].explanation}` : ""}</p></div><div className="flex gap-1"><Button variant="ghost" aria-label="Move up" disabled={index === 0} onClick={() => void reorder(question, -1)}><ArrowUp size={18}/></Button><Button variant="ghost" aria-label="Move down" disabled={index === questions.length - 1} onClick={() => void reorder(question, 1)}><ArrowDown size={18}/></Button><Button variant="secondary" onClick={() => startEdit(question)}>Edit</Button><Button variant="danger" aria-label="Delete question" onClick={() => setDeleteTarget(question)}><Trash2 size={18}/></Button></div></div></div>)}</div>}
     <Modal open={formOpen} onOpenChange={setFormOpen} title={editing ? "Edit question" : "Add question"} description="The correct option is visible to staff only." fullScreen footer={<><Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button><Button type="submit" form="question-form" loading={saving}>{saving ? "Saving…" : "Save question"}</Button></>}>
       <form id="question-form" onSubmit={saveQuestion} className="space-y-4"><Textarea label="Question" required rows={3} value={form.question} onChange={event => setForm(current => ({ ...current, question: event.target.value }))}/><Input label="Option A" required value={form.option_a} onChange={event => setForm(current => ({ ...current, option_a: event.target.value }))}/><Input label="Option B" required value={form.option_b} onChange={event => setForm(current => ({ ...current, option_b: event.target.value }))}/><Input label="Option C" required value={form.option_c} onChange={event => setForm(current => ({ ...current, option_c: event.target.value }))}/><Input label="Option D" required value={form.option_d} onChange={event => setForm(current => ({ ...current, option_d: event.target.value }))}/><Select label="Correct option" value={form.correct_option} onChange={event => setForm(current => ({ ...current, correct_option: event.target.value as Option }))}>{optionNames.map(option => <option key={option} value={option}>{option.toUpperCase()}</option>)}</Select><Textarea label="Explanation (optional)" rows={3} value={form.explanation} onChange={event => setForm(current => ({ ...current, explanation: event.target.value }))}/><Input label="Marks" required type="number" min="0.01" step="any" value={form.marks} onChange={event => setForm(current => ({ ...current, marks: event.target.value }))}/>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
     </Modal>
-    <Modal open={importOpen} onOpenChange={setImportOpen} title="Import questions from CSV" description="Choose a CSV file with the supplied template columns." fullScreen footer={<><Button variant="secondary" onClick={() => setImportOpen(false)} disabled={importing}>Cancel</Button><Button onClick={() => void importQuestions()} loading={importing} disabled={!validImport}>{importing ? "Importing…" : `Import ${csvPreview.length} questions`}</Button></>}>
-      <div className="space-y-4"><Input label="CSV file" type="file" accept=".csv,text/csv" onChange={event => void previewCsv(event.target.files?.[0])}/>{csvError && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{csvError}</p>}{csvPreview.length > 0 && <><p className="text-[14px] text-[var(--text-secondary)]">{csvPreview.length} question rows · {validImport ? "Ready to import" : "Fix every row before importing"}</p><div className="max-h-72 space-y-2 overflow-y-auto">{csvPreview.map(item => <Card key={item.row}><p className="font-medium">Row {item.row}: {item.question || "(empty question)"}</p><p className="mt-1 text-[12px] text-[var(--text-secondary)]">{item.errors.length ? item.errors.join(" ") : `Correct: ${item.correct_option.toUpperCase()} · ${item.marks} marks`}</p></Card>)}</div></>}</div>
+    <Modal open={importOpen} onOpenChange={setImportOpen} title="Paste questions from JSON" description="Paste a JSON array or an object containing a questions array." fullScreen footer={<><Button variant="secondary" onClick={() => setImportOpen(false)} disabled={importing}>Close</Button><Button onClick={() => void importQuestions()} loading={importing} disabled={!validImport}>{importing ? "Importing…" : `Import ${jsonPreview.length} questions`}</Button></>}>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3"><Button variant="secondary" disabled={importing} onClick={async () => { setJsonNotice(""); try { setJsonText(await navigator.clipboard.readText()); } catch { setJsonNotice("Clipboard access was blocked by your browser. Paste directly into the text area instead."); } }}><Clipboard size={18}/>Paste from clipboard</Button><Button variant="ghost" disabled={importing} onClick={() => { setJsonText(""); setJsonPreview([]); setJsonError(""); setJsonNotice(""); }}>Clear</Button><button type="button" className="text-[14px] text-[var(--accent-700)] underline" onClick={() => setShowExample(value => !value)}>{showExample ? "Hide example" : "Show example"}</button></div>
+        <Textarea aria-label="JSON questions" rows={12} spellCheck={false} autoCapitalize="off" autoCorrect="off" className="min-h-[320px] font-mono text-[16px]" value={jsonText} onChange={event => { setJsonText(event.target.value); setJsonPreview([]); setJsonError(""); setJsonNotice(""); }} />
+        {showExample && <div className="rounded-lg border border-[var(--border)] p-3"><p className="mb-2 text-[14px] font-medium">Copy this sample JSON:</p><pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[14px]">{exampleJson}</pre></div>}
+        <Button variant="secondary" onClick={checkJson} disabled={importing}>Check JSON</Button>
+        {jsonNotice && <p role="status" className="rounded-lg bg-[var(--surface-subtle)] p-3 text-[14px] text-[var(--text-secondary)]">{jsonNotice}</p>}
+        {jsonError && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{jsonError}</p>}
+        {importSuccess && <p role="status" className="rounded-lg bg-[var(--status-success-bg)] p-3 text-[14px] text-[var(--status-success-text)]">{importSuccess}</p>}
+        {jsonPreview.length > 0 && <><p className="text-[14px] text-[var(--text-secondary)]">{validCount} valid · {invalidCount} invalid · {totalMarks} total marks</p><div className="space-y-2">{jsonPreview.map((item, index) => <Card key={`${index}-${item.question}`} title={`Question ${index + 1}`}><p className="font-medium">{item.question || "(empty question)"}</p><div className="mt-2 grid gap-1 text-[14px] text-[var(--text-secondary)] sm:grid-cols-2">{item.options.map((option, optionIndex) => <p key={optionIndex} className={`break-words ${optionNames[optionIndex] === item.correct ? "font-semibold text-[var(--status-success-text)]" : ""}`}>{optionNames[optionIndex].toUpperCase()}. {option || "(empty)"}{optionNames[optionIndex] === item.correct ? " ✓ Correct" : ""}</p>)}</div><p className="mt-2 text-[12px] text-[var(--text-muted)]">{item.marks} marks{item.explanation ? ` · ${item.explanation}` : ""}</p>{item.errors.length > 0 && <p role="alert" className="mt-2 text-[14px] text-[var(--status-danger-text)]">{item.errors.join("; ")}</p>}</Card>)}</div></>}
+      </div>
     </Modal>
     <Modal open={!!deleteTarget} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title="Delete question?" description="This removes the question and its answer key." footer={<><Button variant="secondary" onClick={() => setDeleteTarget(null)}>Cancel</Button><Button variant="danger" loading={!!deletingId} onClick={() => void removeQuestion()}>Delete</Button></>}>{null}</Modal>
   </Card>;
