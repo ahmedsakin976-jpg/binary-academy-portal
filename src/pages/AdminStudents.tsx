@@ -3,13 +3,14 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, Plus, Search, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import StudentEnrollments from "@/components/StudentEnrollments";
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton } from "@/components/design-system";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Status = "active" | "dropped";
 type Student = { id: string; full_name: string; phone: string; guardian_phone: string | null; school: string | null; branch: Branch | null; status: Status; created_at: string | null; totalDue: number };
 type StudentForm = { full_name: string; phone: string; guardian_phone: string; school: string; branch: Branch; status: Status };
+type LoginStatus = { student_id: string; has_login: boolean; must_change: boolean };
 const emptyForm: StudentForm = { full_name: "", phone: "", guardian_phone: "", school: "", branch: "muktarpara", status: "active" };
 const branchLabels: Record<Branch, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
 const statusLabels: Record<Status, string> = { active: "Active", dropped: "Dropped" };
@@ -23,6 +24,13 @@ export default function AdminStudents() {
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [loginFilter, setLoginFilter] = useState("all");
+  const [loginStatuses, setLoginStatuses] = useState<Record<string, LoginStatus>>({});
+  const [loginConfirm, setLoginConfirm] = useState<"create" | "reset" | "bulk" | null>(null);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [loginResult, setLoginResult] = useState<{ full_name: string; phone: string } | null>(null);
+  const [bulkResult, setBulkResult] = useState<{ created: { full_name: string; phone: string }[]; failed: { full_name: string; phone: string; error: string }[] } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -61,7 +69,12 @@ export default function AdminStudents() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { if (profile?.role === "admin") void loadStudents(); }, [profile?.role, loadStudents]);
+  const loadLoginStatuses = useCallback(async () => {
+    const { data, error } = await supabase.rpc("admin_login_status");
+    if (error) { setLoadError(error.message); return; }
+    setLoginStatuses(Object.fromEntries(((data ?? []) as LoginStatus[]).map(item => [item.student_id, item])));
+  }, []);
+  useEffect(() => { if (profile?.role === "admin") { void loadStudents(); void loadLoginStatuses(); } }, [profile?.role, loadStudents, loadLoginStatuses]);
   useEffect(() => {
     const studentId = searchParams.get("student");
     const student = students.find(row => row.id === studentId);
@@ -95,8 +108,10 @@ export default function AdminStudents() {
   const filteredStudents = useMemo(() => students.filter((student) => {
     const term = search.trim().toLowerCase();
     const matchesTerm = !term || student.full_name.toLowerCase().includes(term) || student.phone.includes(term) || (student.guardian_phone ?? "").includes(term);
-    return matchesTerm && (branchFilter === "all" || student.branch === branchFilter) && (statusFilter === "all" || student.status === statusFilter);
-  }), [students, search, branchFilter, statusFilter]);
+    const login = loginStatuses[student.id];
+    const matchesLogin = loginFilter === "all" || (loginFilter === "none" && !login?.has_login) || (loginFilter === "unchanged" && login?.has_login && login.must_change);
+    return matchesTerm && matchesLogin && (branchFilter === "all" || student.branch === branchFilter) && (statusFilter === "all" || student.status === statusFilter);
+  }), [students, search, branchFilter, statusFilter, loginStatuses, loginFilter]);
 
   if (authLoading) return <><div className="mx-auto max-w-5xl space-y-6"><Skeleton className="h-12 w-48"/><Skeleton className="h-64 w-full"/></div></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
@@ -105,6 +120,23 @@ export default function AdminStudents() {
   const openAdd = () => { setEditing(null); setAdmittingInquiryId(null); setForm(emptyForm); setFormError(""); setSuccess(false); setModalOpen(true); };
   const openEdit = (student: Student) => { setEditing(student); setAdmittingInquiryId(null); setForm({ full_name: student.full_name, phone: student.phone, guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", branch: student.branch ?? "muktarpara", status: student.status }); setFormError(""); setSuccess(false); setModalOpen(true); };
   const closeModal = () => { if (!saving) setModalOpen(false); };
+  const executeLoginAction = async () => {
+    const action = loginConfirm;
+    setLoginConfirm(null); setLoginBusy(true); setLoginError("");
+    if (action === "bulk") {
+      const { data, error } = await supabase.functions.invoke("admin-users", { body: { action: "create_missing" } });
+      if (error || data?.error) setLoginError(data?.error ?? error?.message ?? "Could not create student logins.");
+      else { setBulkResult(data); await loadLoginStatuses(); }
+    } else if (editing && action) {
+      const { data, error } = await supabase.functions.invoke("admin-users", { body: { action, student_id: editing.id } });
+      if (error || data?.error) setLoginError(data?.error ?? error?.message ?? "Could not update this login.");
+      else { setLoginResult(data); await loadLoginStatuses(); }
+    }
+    setLoginBusy(false);
+  };
+  const copyLoginMessage = async () => {
+    if (loginResult) await navigator.clipboard.writeText(`Assalamu alaikum. Your Binary Academy Portal login: Link: ${window.location.origin} Phone: ${loginResult.phone} First password: your phone number. You will be asked to set a new password right after your first login.`);
+  };
 
   const saveStudent = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -136,12 +168,13 @@ export default function AdminStudents() {
       <div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
         <PageHeader title="Students" subtitle="শিক্ষার্থী তালিকা" actions={
           <>
+            <Button variant="secondary" onClick={() => setLoginConfirm("bulk")}>Create logins for students without one</Button>
             <Button onClick={openAdd}><Plus size={20} strokeWidth={1.75}/>Add Student</Button>
             <Button variant="secondary" onClick={() => void signOut()}>Log out</Button>
           </>
         }/>
         <Card title="All students" action={<span className="text-[12px] text-[var(--text-secondary)]">Manage student records and status.</span>} className="min-w-0">
-          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(220px,1fr)_200px_180px]">
+          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:grid-cols-[minmax(220px,1fr)_180px_160px_190px]">
             <div className="relative">
               <Search aria-hidden="true" size={20} strokeWidth={1.75} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"/>
               <Input id="student-search" aria-label="Search students by name or phone" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name or phone" className="pl-10"/>
@@ -161,6 +194,11 @@ export default function AdminStudents() {
                 <option value="active">Active</option>
                 <option value="dropped">Dropped</option>
               </Select>
+              <Select id="student-login-filter" aria-label="Login status" value={loginFilter} onChange={event => setLoginFilter(event.target.value)}>
+                <option value="all">All login statuses</option>
+                <option value="none">No login</option>
+                <option value="unchanged">Not changed yet</option>
+              </Select>
             </div>
           </div>
           {loadError && (
@@ -177,7 +215,7 @@ export default function AdminStudents() {
             <EmptyState title={students.length === 0 ? "No students yet" : "No matching students"} help={students.length === 0 ? "Add a student to get started." : "Try changing your search or filters."} action={students.length === 0 ? <Button variant="secondary" onClick={openAdd}><Plus size={20} strokeWidth={1.75}/>Add student</Button> : undefined}/>
           ) : (
             <ResponsiveList
-              rows={filteredStudents.map(student => ({ ...student, statusBadge: <Badge tone={student.status === "active" ? "success" : "neutral"}>{statusLabels[student.status]}</Badge> }))}
+              rows={filteredStudents.map(student => ({ ...student, statusBadge: <Badge tone={student.status === "active" ? "success" : "neutral"}>{statusLabels[student.status]}</Badge>, loginBadge: loginStatuses[student.id]?.has_login ? loginStatuses[student.id].must_change ? <Badge tone="warning">Not changed yet</Badge> : <Badge tone="success">Active login</Badge> : <Badge tone="warning">No login</Badge> }))}
               rowKey={student => student.id}
               primary="full_name"
               status="statusBadge"
@@ -188,6 +226,7 @@ export default function AdminStudents() {
                 { key: "school", label: "School", render: student => student.school || "—" },
                 { key: "branch", label: "Branch", render: student => <Badge tone="neutral">{student.branch ? branchLabels[student.branch] : "—"}</Badge> },
                 { key: "statusBadge", label: "Status", render: student => <Badge tone={student.status === "active" ? "success" : "neutral"}>{statusLabels[student.status]}</Badge> },
+                { key: "loginBadge", label: "Login", render: student => student.loginBadge },
                 { key: "totalDue", label: "Due", align: "right", render: student => student.totalDue > 0 ? <Badge tone="danger">৳ {student.totalDue.toLocaleString("en-US")}</Badge> : `৳ ${student.totalDue.toLocaleString("en-US")}` }
               ]}
               actions={student => <Button variant="ghost" onClick={() => openEdit(student)}>Edit</Button>}
@@ -209,6 +248,9 @@ export default function AdminStudents() {
             <option value="all">All statuses</option>
             <option value="active">Active</option>
             <option value="dropped">Dropped</option>
+          </Select>
+          <Select id="student-login-filter-mobile" label="Login status" value={loginFilter} onChange={event => setLoginFilter(event.target.value)}>
+            <option value="all">All</option><option value="none">No login</option><option value="unchanged">Not changed yet</option>
           </Select>
         </div>
       </Modal>
@@ -256,7 +298,15 @@ export default function AdminStudents() {
                     </Select>
                   )}
                 </div>
-                {editing && <StudentEnrollments studentId={editing.id} studentBranch={form.branch}/>}
+                {editing && <>
+                  <Card title="Login">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <Badge tone={loginStatuses[editing.id]?.has_login ? loginStatuses[editing.id].must_change ? "warning" : "success" : "warning"}>{!loginStatuses[editing.id]?.has_login ? "No login" : loginStatuses[editing.id].must_change ? "Login created - password not changed yet" : "Active"}</Badge>
+                      {loginStatuses[editing.id]?.has_login ? <Button type="button" variant="secondary" onClick={() => setLoginConfirm("reset")}>Reset password to phone number</Button> : <Button type="button" variant="secondary" onClick={() => setLoginConfirm("create")}>Create login</Button>}
+                    </div>
+                  </Card>
+                  <StudentEnrollments studentId={editing.id} studentBranch={form.branch}/>
+                </>}
                 {formError && (
                   <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] px-3 py-2.5 text-[14px] text-[var(--status-danger-text)]">
                     <AlertCircle size={20} strokeWidth={1.75} className="mt-0.5 shrink-0"/>
@@ -278,6 +328,10 @@ export default function AdminStudents() {
           </section>
         </div>
       )}
+      <ConfirmDialog open={!!loginConfirm} onOpenChange={open => { if (!open) setLoginConfirm(null); }} title={loginConfirm === "reset" ? "Reset student password?" : loginConfirm === "bulk" ? "Create missing student logins?" : "Create student login?"} description={loginConfirm === "bulk" ? "Create logins for all students who do not have one yet?" : loginConfirm === "reset" ? "This resets the login password to the student's phone number." : "Create this student's portal login using their phone number."} onConfirm={() => void executeLoginAction()} loading={loginBusy}/>
+      {loginError && <Modal open onOpenChange={() => setLoginError("")} title="Login action failed" description={loginError} footer={<Button onClick={() => setLoginError("")}>Close</Button>}>{null}</Modal>}
+      {loginResult && <Modal open onOpenChange={open => { if (!open) setLoginResult(null); }} title="Login ready" description="Share these login details with the student." footer={<Button onClick={() => setLoginResult(null)}>Done</Button>}><div className="space-y-3"><p>Phone: <strong>{loginResult.phone}</strong></p><p>First password: same as the phone number</p><Button variant="secondary" onClick={() => void copyLoginMessage()}><Check size={18}/>Copy WhatsApp message</Button></div></Modal>}
+      {bulkResult && <Modal open onOpenChange={open => { if (!open) setBulkResult(null); }} title="Bulk login results" description={`${bulkResult.created.length} created · ${bulkResult.failed.length} failed`} footer={<Button onClick={() => setBulkResult(null)}>Done</Button>}><div className="max-h-[60vh] space-y-3 overflow-y-auto"><section><h3 className="font-semibold">Created</h3>{bulkResult.created.length ? bulkResult.created.map((item, index) => <p key={`${item.phone}-${index}`}>{item.full_name} · {item.phone}</p>) : <p>No logins were created.</p>}</section><section><h3 className="font-semibold">Failed</h3>{bulkResult.failed.length ? bulkResult.failed.map((item, index) => <p key={`${item.phone}-${index}`}>{item.full_name} · {item.phone}: {item.error}</p>) : <p>No failures.</p>}</section></div></Modal>}
     </>
   );
 }

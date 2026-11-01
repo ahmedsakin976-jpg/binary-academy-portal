@@ -31,11 +31,14 @@ import Apply from "@/pages/Apply";
 import AdminInquiries from "@/pages/AdminInquiries";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
+import ChangePassword from "@/pages/ChangePassword";
+import ForcedPasswordGate from "@/components/ForcedPasswordGate";
 
 const queryClient = new QueryClient();
 
 function LoginRoute() {
   const { user, profile, loading } = useAuth();
+  if (user?.user_metadata?.must_change_password === true) return <Navigate to="/change-password" replace/>;
   if (loading && user) return <>Loading…</>;
   if (user && profile) return <Navigate to={`/${profile.role}`} replace />;
   return <Index />;
@@ -49,8 +52,10 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <AppShell>
+          <ForcedPasswordGate>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
+            <Route path="/change-password" element={<ChangePassword />} />
             <Route path="/login" element={<LoginRoute />} />
             <Route path="/apply" element={<Apply />} />
             <Route path="/admin" element={<AdminDashboard />} />
@@ -88,6 +93,7 @@ const App = () => (
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </ForcedPasswordGate>
           </AppShell>
         </AuthProvider>
       </BrowserRouter>

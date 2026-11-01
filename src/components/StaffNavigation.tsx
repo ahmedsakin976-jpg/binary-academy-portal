@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpen, CalendarCheck, ChevronUp, CircleHelp, ClipboardList, FolderOpen, LayoutDashboard, LogOut, Video, X } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, ChevronUp, CircleHelp, ClipboardList, FolderOpen, LayoutDashboard, LockKeyhole, LogOut, Video, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useAuth } from "@/auth/AuthContext";
 import AdminNavigation from "@/components/AdminNavigation";
@@ -16,7 +16,7 @@ const links = [
   { to: "/teacher/quizzes", label: "Quizzes", icon: CircleHelp },
 ];
 const phoneLinks = links.slice(0, 4);
-const moreLinks = links.slice(4);
+const moreLinks = [...links.slice(4), { to: "/change-password", label: "Change password", icon: LockKeyhole }];
 
 export default function StaffNavigation({ role = "teacher", allowNavigation }: Props) {
   const { profile, signOut } = useAuth();

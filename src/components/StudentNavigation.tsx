@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Award, Bell, BookOpen, CalendarCheck, ChevronUp, CreditCard, FolderOpen, Home, LogOut, Video, X } from "lucide-react";
+import { Award, Bell, BookOpen, CalendarCheck, ChevronUp, CreditCard, FolderOpen, Home, LockKeyhole, LogOut, Video, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 
 const links = [
@@ -14,7 +14,7 @@ const links = [
   { to: "/student/results", label: "Results", icon: Award },
 ];
 const phoneLinks = links.slice(0, 4);
-const moreLinks = links.slice(4);
+const moreLinks = [...links.slice(4), { to: "/change-password", label: "Change password", icon: LockKeyhole }];
 
 export default function StudentNavigation() {
   const { profile, signOut } = useAuth();

@@ -37,6 +37,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return () => { active = false; };
     }
+    if (session.user.user_metadata?.must_change_password === true) {
+      setProfile(null);
+      setLoading(false);
+      return () => { active = false; };
+    }
     setLoading(true);
     supabase.from("profiles").select("role, full_name").eq("id", session.user.id).single().then(({ data }) => {
       if (active) {
@@ -48,15 +53,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
     return () => { active = false; };
-  }, [session?.user.id]);
+  }, [session?.user.id, session?.user.user_metadata?.must_change_password]);
 
   const signIn = async (phone: string, password: string) => {
-    const normalizedPhone = phone.replace(/[\s()-]/g, "");
-    const { error } = await supabase.auth.signInWithPassword({
-      email: `${normalizedPhone}@binaryacademy.app`,
-      password,
-    });
-    return error ? "ফোন নম্বর অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।" : null;
+    let normalizedPhone = phone.replace(/[\s-]/g, "");
+    if (normalizedPhone.startsWith("+8801")) normalizedPhone = `0${normalizedPhone.slice(4)}`;
+    else if (normalizedPhone.startsWith("8801")) normalizedPhone = `0${normalizedPhone.slice(3)}`;
+    if (!/^01\d{9}$/.test(normalizedPhone)) return "Phone number or password is incorrect";
+    const { error } = await supabase.auth.signInWithPassword({ email: `${normalizedPhone}@binaryacademy.app`, password });
+    return error ? "Phone number or password is incorrect" : null;
   };
 
   const signOut = async () => { await supabase.auth.signOut(); };
