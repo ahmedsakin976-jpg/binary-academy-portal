@@ -25,6 +25,9 @@ import StudentClasses from "@/pages/StudentClasses";
 import StudentMaterials from "@/pages/StudentMaterials";
 import StaffExams from "@/pages/StaffExams";
 import StudentResults from "@/pages/StudentResults";
+import StudentQuizzes from "@/pages/StudentQuizzes";
+import StudentQuizPlay from "@/pages/StudentQuizPlay";
+import StudentQuizResult from "@/pages/StudentQuizResult";
 import StaffQuizzes from "@/pages/StaffQuizzes";
 import StaffQuizResults from "@/pages/StaffQuizResults";
 import Apply from "@/pages/Apply";
@@ -90,6 +93,9 @@ const App = () => (
               <Route path="classes" element={<StudentClasses />} />
               <Route path="materials" element={<StudentMaterials />} />
               <Route path="results" element={<StudentResults />} />
+              <Route path="quizzes" element={<StudentQuizzes />} />
+              <Route path="quizzes/play/:attemptId" element={<StudentQuizPlay />} />
+              <Route path="quizzes/result/:quizId" element={<StudentQuizResult />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

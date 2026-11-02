@@ -16,12 +16,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const isAdmin = !loading && pathname.startsWith("/admin") && profile?.role === "admin";
   const isTeacher = !loading && pathname.startsWith("/teacher") && profile?.role === "teacher";
   const isStudent = !loading && pathname.startsWith("/student") && profile?.role === "student";
+  const isQuizPlayer = pathname.startsWith("/student/quizzes/play/");
 
   return <NavigationGuardContext.Provider value={registerNavigationGuard}>
     <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""}`}>
       {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
       {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
-      {isStudent && <StudentNavigation/>}
+      {isStudent && !isQuizPlayer && <StudentNavigation/>}
       <main className="app-shell-main"><div className="app-shell-content">{children}</div></main>
     </div>
   </NavigationGuardContext.Provider>;

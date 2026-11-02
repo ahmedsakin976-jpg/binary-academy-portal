@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Award, Bell, BookOpen, CalendarCheck, ChevronUp, CreditCard, FolderOpen, Home, LockKeyhole, LogOut, Video, X } from "lucide-react";
+import { Award, Bell, BookOpen, CalendarCheck, ChevronUp, ClipboardList, CreditCard, FolderOpen, Home, LockKeyhole, LogOut, Video, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 
 const links = [
@@ -10,6 +10,7 @@ const links = [
   { to: "/student/attendance", label: "Attendance", icon: CalendarCheck },
   { to: "/student/notices", label: "Notices", icon: Bell },
   { to: "/student/classes", label: "Classes", icon: Video },
+  { to: "/student/quizzes", label: "Quizzes", icon: ClipboardList },
   { to: "/student/materials", label: "Materials", icon: FolderOpen },
   { to: "/student/results", label: "Results", icon: Award },
 ];
