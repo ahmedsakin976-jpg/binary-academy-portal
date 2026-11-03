@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, Plus, Search, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import StudentEnrollments from "@/components/StudentEnrollments";
@@ -9,10 +9,10 @@ import { ADMIN_FUNCTION } from "@/lib/adminFunction";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Status = "active" | "dropped";
-type Student = { id: string; full_name: string; phone: string; guardian_phone: string | null; school: string | null; branch: Branch | null; status: Status; created_at: string | null; totalDue: number };
-type StudentForm = { full_name: string; phone: string; guardian_phone: string; school: string; branch: Branch; status: Status };
+type Student = { id: string; full_name: string; phone: string; guardian_name: string | null; guardian_phone: string | null; school: string | null; ssc_year: number | null; address: string | null; student_code: string | null; branch: Branch | null; status: Status; created_at: string | null; totalDue: number };
+type StudentForm = { full_name: string; phone: string; guardian_name: string; guardian_phone: string; school: string; ssc_year: string; address: string; branch: Branch; status: Status };
 type LoginStatus = { student_id: string; has_login: boolean; must_change: boolean };
-const emptyForm: StudentForm = { full_name: "", phone: "", guardian_phone: "", school: "", branch: "muktarpara", status: "active" };
+const emptyForm: StudentForm = { full_name: "", phone: "", guardian_name: "", guardian_phone: "", school: "", ssc_year: "", address: "", branch: "muktarpara", status: "active" };
 const branchLabels: Record<Branch, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
 const statusLabels: Record<Status, string> = { active: "Active", dropped: "Dropped" };
 
@@ -45,7 +45,7 @@ export default function AdminStudents() {
     setLoading(true);
     setLoadError("");
     const [studentResult, enrollmentResult] = await Promise.all([
-      supabase.from("students").select("id, full_name, phone, guardian_phone, school, branch, status, created_at").order("created_at", { ascending: false }),
+      supabase.from("students").select("id, full_name, phone, guardian_name, guardian_phone, school, ssc_year, address, student_code, branch, status, created_at").order("created_at", { ascending: false }),
       supabase.from("enrollments").select("id, student_id").eq("status", "active"),
     ]);
     if (studentResult.error || enrollmentResult.error) {
@@ -81,7 +81,7 @@ export default function AdminStudents() {
     const student = students.find(row => row.id === studentId);
     if (!loading && student) {
       setEditing(student);
-      setForm({ full_name: student.full_name, phone: student.phone, guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", branch: student.branch ?? "muktarpara", status: student.status });
+      setForm({ full_name: student.full_name, phone: student.phone, guardian_name: student.guardian_name ?? "", guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", ssc_year: student.ssc_year ? String(student.ssc_year) : "", address: student.address ?? "", branch: student.branch ?? "muktarpara", status: student.status });
       setFormError("");
       setSuccess(false);
       setModalOpen(true);
@@ -119,8 +119,8 @@ export default function AdminStudents() {
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
 
   const openAdd = () => { setEditing(null); setAdmittingInquiryId(null); setForm(emptyForm); setFormError(""); setSuccess(false); setModalOpen(true); };
-  const openEdit = (student: Student) => { setEditing(student); setAdmittingInquiryId(null); setForm({ full_name: student.full_name, phone: student.phone, guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", branch: student.branch ?? "muktarpara", status: student.status }); setFormError(""); setSuccess(false); setModalOpen(true); };
-  const closeModal = () => { if (!saving) setModalOpen(false); };
+  const openEdit = (student: Student) => { setEditing(student); setAdmittingInquiryId(null); setForm({ full_name: student.full_name, phone: student.phone, guardian_name: student.guardian_name ?? "", guardian_phone: student.guardian_phone ?? "", school: student.school ?? "", ssc_year: student.ssc_year ? String(student.ssc_year) : "", address: student.address ?? "", branch: student.branch ?? "muktarpara", status: student.status }); setFormError(""); setSuccess(false); setModalOpen(true); };
+  const closeModal = () => { if (!saving) setModalOpen(false); }
   const executeLoginAction = async () => {
     const action = loginConfirm;
     setLoginConfirm(null); setLoginBusy(true); setLoginError("");
@@ -146,11 +146,11 @@ export default function AdminStudents() {
     if (form.guardian_phone.trim() && !/^01\d{9}$/.test(form.guardian_phone.trim())) { setFormError("Guardian phone must be 11 digits and start with 01."); return; }
     if (!form.full_name.trim()) { setFormError("Full name is required."); return; }
     setSaving(true);
-    const values = { full_name: form.full_name.trim(), phone: form.phone.trim(), guardian_phone: form.guardian_phone.trim() || null, school: form.school.trim() || null, branch: form.branch, status: form.status };
+    const values = { full_name: form.full_name.trim(), phone: form.phone.trim(), guardian_name: form.guardian_name.trim() || null, guardian_phone: form.guardian_phone.trim() || null, school: form.school.trim() || null, ssc_year: form.ssc_year ? Number(form.ssc_year) : null, address: form.address.trim() || null, branch: form.branch, status: form.status };
     const duplicateCheck = await supabase.from("students").select("id").eq("phone", values.phone).maybeSingle();
     if (duplicateCheck.error) { setFormError("Could not check this phone number. Please try again."); setSaving(false); return; }
     if (duplicateCheck.data && duplicateCheck.data.id !== editing?.id) { setFormError("A student with this phone number already exists."); setSaving(false); return; }
-    const result = editing ? await supabase.from("students").update(values).eq("id", editing.id) : await supabase.from("students").insert(values);
+    const result = editing ? await supabase.from("students").update(values).eq("id", editing.id) : await supabase.rpc("admin_add_student", { p_full_name: values.full_name, p_phone: values.phone, p_guardian_name: values.guardian_name, p_guardian_phone: values.guardian_phone, p_school: values.school, p_ssc_year: values.ssc_year, p_address: values.address, p_branch: values.branch, p_batch_id: null, p_total_fee: null, p_discount: 0 });
     if (result.error) { setFormError(result.error.code === "23505" ? "A student with this phone number already exists." : "Could not save this student. Please try again."); setSaving(false); return; }
     if (!editing && admittingInquiryId) {
       const { error: inquiryError } = await supabase.from("inquiries").update({ status: "admitted" }).eq("id", admittingInquiryId);
@@ -221,7 +221,7 @@ export default function AdminStudents() {
               primary="full_name"
               status="statusBadge"
               columns={[
-                { key: "full_name", label: "Student" },
+                { key: "full_name", label: "Student", render: student => <Link to={`/admin/students/${student.id}`} className="font-medium text-[var(--accent-700)] hover:underline">{student.full_name}</Link> },
                 { key: "phone", label: "Phone" },
                 { key: "guardian_phone", label: "Guardian phone", render: student => student.guardian_phone || "—" },
                 { key: "school", label: "School", render: student => student.school || "—" },
@@ -285,8 +285,11 @@ export default function AdminStudents() {
                   )}
                   <Input label="Full name" required value={form.full_name} onChange={event => setForm({ ...form, full_name: event.target.value })} className="form-input" placeholder="Student name"/>
                   <Input label="Phone" required inputMode="numeric" maxLength={11} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} className="form-input" placeholder="01XXXXXXXXX" helper="11 digits, starting with 01"/>
+                  <Input label="Guardian name" value={form.guardian_name} onChange={event => setForm({ ...form, guardian_name: event.target.value })} className="form-input" placeholder="Guardian name"/>
                   <Input label="Guardian phone" inputMode="numeric" maxLength={11} value={form.guardian_phone} onChange={event => setForm({ ...form, guardian_phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} className="form-input" placeholder="01XXXXXXXXX"/>
-                  <Input label="School" value={form.school} onChange={event => setForm({ ...form, school: event.target.value })} className="form-input" placeholder="School name"/>
+                  <Input label="School / college" value={form.school} onChange={event => setForm({ ...form, school: event.target.value })} className="form-input" placeholder="School name"/>
+                  <Input label="SSC year" inputMode="numeric" value={form.ssc_year} onChange={event => setForm({ ...form, ssc_year: event.target.value.replace(/\D/g, "").slice(0, 4) })} className="form-input" placeholder="2026"/>
+                  <Input label="Address" value={form.address} onChange={event => setForm({ ...form, address: event.target.value })} className="form-input" placeholder="Address"/>
                   <Select label="Branch" value={form.branch} onChange={event => setForm({ ...form, branch: event.target.value as Branch })}>
                     <option value="muktarpara">Muktarpara</option>
                     <option value="satpai">Satpai</option>

@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import RoleDashboard from "@/components/RoleDashboard";
 import AppShell from "@/components/AppShell";
 import AdminStudents from "@/pages/AdminStudents";
+import AdminStudentDetail from "@/pages/AdminStudentDetail";
 import AdminBatches from "@/pages/AdminBatches";
 import AdminPayments from "@/pages/AdminPayments";
 import AdminDues from "@/pages/AdminDues";
@@ -63,6 +64,7 @@ const App = () => (
             <Route path="/apply" element={<Apply />} />
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
+            <Route path="/admin/students/:id" element={<AdminStudentDetail />} />
             <Route path="/admin/inquiries" element={<AdminInquiries />} />
             <Route path="/admin/batches" element={<AdminBatches />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
