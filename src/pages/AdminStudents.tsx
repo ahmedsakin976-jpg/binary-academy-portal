@@ -230,7 +230,6 @@ export default function AdminStudents() {
                 { key: "loginBadge", label: "Login", render: student => student.loginBadge },
                 { key: "totalDue", label: "Due", align: "right", render: student => student.totalDue > 0 ? <Badge tone="danger">৳ {student.totalDue.toLocaleString("en-US")}</Badge> : `৳ ${student.totalDue.toLocaleString("en-US")}` }
               ]}
-              actions={student => <Button variant="ghost" onClick={() => openEdit(student)}>Edit</Button>}
             />
           )}
           {!loading && filteredStudents.length > 0 && <p className="mt-4 text-[12px] text-[var(--text-muted)]">Showing {filteredStudents.length} of {students.length} students</p>}
