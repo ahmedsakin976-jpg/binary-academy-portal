@@ -114,12 +114,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
-@page { size: A5 portrait; margin: 12mm; }
+@page { size: A5; margin: 10mm; }
 @media print {
-  body { background: var(--surface) !important; color: var(--text-primary) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  main:has(.app-rail) { padding: 0 !important; background: var(--surface) !important; }
-  .no-print { display: none !important; }
-  .receipt-print-sheet { width: 100% !important; max-width: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .no-print, .app-rail, .app-shell > header, .app-shell > nav { display: none !important; }
+  .app-shell-main { width: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .app-shell-content { width: 100% !important; max-width: none !important; margin: 0 !important; }
+  .receipt-print-sheet { width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; color: #000 !important; }
+  .receipt-amount-box { background: #eee !important; color: #000 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
 .app-shell-main { width: 100%; min-height: 100dvh; min-width: 0; overflow-x: clip; padding: 64px 16px calc(88px + env(safe-area-inset-bottom)); }

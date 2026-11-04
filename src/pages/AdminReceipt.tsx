@@ -1,55 +1,62 @@
-import { useEffect, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
-import { LoaderCircle, Printer } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { ArrowLeft, Printer } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { Button, Card, EmptyState, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
-type Payment = { id: string; enrollment_id: string; amount: number; method: "cash" | "bkash" | "nagad"; trx_id: string | null; status: string; submitted_at: string };
-type Enrollment = { id: string; student_id: string; batch_id: string; course_id: string };
-type ReceiptData = { payment: Payment; studentName: string; phone: string; course: string; batch: string; due: number };
-const methodLabels = { cash: "Cash", bkash: "bKash", nagad: "Nagad" };
+type MaybeArray<T> = T | T[] | null;
+type Related = { id?: string; total_fee?: number; discount?: number; student?: MaybeArray<{ full_name: string; phone: string; student_code: string | null }>; batch?: MaybeArray<{ name: string; branch: string | null }>; course?: MaybeArray<{ name: string }> };
+type Payment = { id: string; amount: number; method: "bkash" | "nagad" | "cash"; trx_id: string | null; status: string; submitted_at: string; reviewed_at: string | null; enrollment: MaybeArray<Related> };
+type Balance = { payable: number; paid: number; due: number };
+const first = <T,>(value: MaybeArray<T>): T | null => Array.isArray(value) ? value[0] ?? null : value;
+const formatDate = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
+const methods = { cash: "Cash", bkash: "bKash", nagad: "Nagad" };
 
 export default function AdminReceipt() {
   const { paymentId } = useParams();
   const { user, profile, loading: authLoading } = useAuth();
-  const [data, setData] = useState<ReceiptData | null>(null);
+  const [payment, setPayment] = useState<Payment | null>(null);
+  const [balance, setBalance] = useState<Balance | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!paymentId || profile?.role !== "admin") return;
-    let active = true;
-    const load = async () => {
-      setLoading(true); setError("");
-      const { data: paymentRow, error: paymentError } = await supabase.from("payments").select("id, enrollment_id, amount, method, trx_id, status, submitted_at").eq("id", paymentId).single();
-      if (paymentError || !paymentRow) { if (active) { setError("Could not load this receipt."); setLoading(false); } return; }
-      const payment = paymentRow as Payment;
-      if (payment.status !== "approved") { if (active) { setError("Receipts are available only for approved payments."); setLoading(false); } return; }
-      const { data: enrollmentRow, error: enrollmentError } = await supabase.from("enrollments").select("id, student_id, batch_id, course_id").eq("id", payment.enrollment_id).single();
-      if (enrollmentError || !enrollmentRow) { if (active) { setError("Could not load receipt details."); setLoading(false); } return; }
-      const enrollment = enrollmentRow as Enrollment;
-      const [studentResult, batchResult, courseResult, balanceResult] = await Promise.all([
-        supabase.from("students").select("full_name, phone").eq("id", enrollment.student_id).single(),
-        supabase.from("batches").select("name").eq("id", enrollment.batch_id).single(),
-        supabase.from("courses").select("name").eq("id", enrollment.course_id).single(),
-        supabase.from("enrollment_balances").select("due").eq("enrollment_id", enrollment.id).single(),
-      ]);
-      if (studentResult.error || batchResult.error || courseResult.error || balanceResult.error) { if (active) { setError("Could not load receipt details."); setLoading(false); } return; }
-      if (active) {
-        setData({ payment, studentName: studentResult.data.full_name, phone: studentResult.data.phone, batch: batchResult.data.name, course: courseResult.data.name, due: Number(balanceResult.data.due) });
-        setLoading(false);
-      }
-    };
-    void load();
-    return () => { active = false; };
-  }, [paymentId, profile?.role]);
-
-  if (authLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
+  const load = useCallback(async () => {
+    if (!paymentId) return;
+    setLoading(true); setError("");
+    const result = await supabase.from("payments").select("id, amount, method, trx_id, status, submitted_at, reviewed_at, enrollment:enrollments(id, total_fee, discount, student:students(full_name, phone, student_code), batch:batches(name, branch), course:courses(name))").eq("id", paymentId).maybeSingle();
+    if (result.error) { setError("Could not load this receipt. Please try again."); setLoading(false); return; }
+    if (!result.data) { setPayment(null); setBalance(null); setLoading(false); return; }
+    const record = result.data as unknown as Payment;
+    const enrollment = first(record.enrollment);
+    if (!enrollment?.id) { setError("Could not load receipt enrollment details."); setLoading(false); return; }
+    const balanceResult = await supabase.from("enrollment_balances").select("payable, paid, due").eq("enrollment_id", enrollment.id).maybeSingle();
+    if (balanceResult.error) { setError("Could not load the remaining balance. Please try again."); setLoading(false); return; }
+    setPayment(record); setBalance(balanceResult.data as Balance | null); setLoading(false);
+  }, [paymentId]);
+  useEffect(() => { if (profile?.role === "admin") void load(); }, [profile?.role, load]);
+  const printReceipt = () => { if (!loading && payment?.status === "approved") window.print(); };
+  if (authLoading) return <main className="mx-auto max-w-3xl space-y-4 p-4"><Skeleton className="h-12 w-40"/><Skeleton className="h-96 w-full"/></main>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
-  if (loading) return <><div className="mx-auto grid min-h-screen max-w-5xl place-items-center gap-2 text-[14px] text-[var(--text-secondary)]"><LoaderCircle className="animate-spin text-[var(--accent-600)]"/>Loading receipt…</div></>;
-  if (error || !data) return <><div className="mx-auto grid min-h-screen max-w-5xl place-items-center p-5"><div className="rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-5 text-center text-[14px] text-[var(--status-danger-text)]">{error || "Receipt not found."}</div></div></>;
-
-  const { payment } = data;
-  return <><div className="no-print mx-auto mb-4 flex max-w-3xl justify-end"><button onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-700"><Printer size={20}/>Print</button></div><article className="receipt-print-sheet mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none"><header className="border-b-2 border-blue-600 pb-5 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-blue-600 text-xl font-black text-white">B</div><h1 className="mt-3 text-2xl font-extrabold tracking-tight">Binary Academy</h1><p className="mt-1 text-sm text-slate-500">Payment Receipt</p></header><div className="mt-6 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Receipt number</p><p className="mt-1 font-mono text-lg font-bold">{payment.id.slice(0, 8).toUpperCase()}</p></div><div className="text-left sm:text-right"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Date</p><p className="mt-1 text-sm font-semibold">{new Date(payment.submitted_at).toLocaleDateString()}</p></div></div><section className="mt-7 rounded-xl bg-slate-50 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Received from</p><p className="mt-2 break-words text-lg font-bold">{data.studentName}</p><p className="mt-1 text-sm text-slate-600">{data.phone}</p></section><dl className="mt-6 divide-y divide-slate-200">{[["Course", data.course], ["Batch", data.batch], ["Method", methodLabels[payment.method]], ["TrxID", payment.trx_id || "—"], ["Remaining due", `৳${data.due.toLocaleString()}`]].map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-slate-500">{label}</dt><dd className="break-all text-right font-semibold text-slate-800">{value}</dd></div>)}</dl><div className="mt-5 flex items-end justify-between gap-3 border-t-2 border-slate-900 py-4"><span className="font-bold">Amount paid</span><span className="text-2xl font-extrabold text-blue-700">৳{Number(payment.amount).toLocaleString()}</span></div><footer className="mt-8 border-t border-slate-200 pt-5 text-center"><p className="font-semibold text-slate-700">Thank you for learning with Binary Academy</p><p className="mt-2 text-xs text-slate-400">This is a computer-generated receipt.</p></footer></article></>;
+  if (loading) return <main className="mx-auto max-w-3xl space-y-4 p-4"><Skeleton className="h-12 w-40"/><Skeleton className="h-96 w-full"/></main>;
+  if (error) return <main className="mx-auto max-w-3xl p-4"><EmptyState title="Could not load receipt" help={error} action={<Button variant="secondary" onClick={() => void load()}>Retry</Button>}/></main>;
+  if (!payment) return <main className="mx-auto max-w-3xl p-4"><EmptyState title="Receipt not found" help="No payment matched this receipt link."/></main>;
+  const enrollment = first(payment.enrollment);
+  const student = first(enrollment?.student ?? null);
+  const batch = first(enrollment?.batch ?? null);
+  const course = first(enrollment?.course ?? null);
+  const approved = payment.status === "approved";
+  const receiptDate = payment.reviewed_at || payment.submitted_at;
+  const branches = batch?.branch === "satpai" ? "Satpai, beside Government College, Netrokona" : batch?.branch === "muktarpara" ? "Muktarpara, Netrokona" : "Online";
+  return <main className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+    <div className="no-print"><div className="flex flex-wrap items-center justify-between gap-3"><Link to="/admin/payments" className="ds-button ds-button-secondary"><ArrowLeft size={18}/>Back</Link>{approved && <Button onClick={printReceipt}><Printer size={18}/>Print</Button>}</div>{approved && <p className="mt-2 text-xs text-[var(--text-muted)] sm:hidden">On phones choose Print or Save as PDF in the browser menu.</p>}</div>
+    {!approved ? <Card className="receipt-print-sheet text-center"><h1 className="text-xl font-semibold">This payment is not approved yet</h1></Card> : <article className="receipt-print-sheet space-y-5 rounded-xl border border-[var(--border-strong)] bg-white p-5 text-black shadow-sm sm:p-8">
+      <header className="border-b-2 border-black pb-4 text-center"><h1 className="text-2xl font-bold">Binary Academy</h1><p className="mt-1 text-sm">Muktarpara, Netrokona · Satpai (beside Government College), Netrokona</p><h2 className="mt-4 text-xl font-semibold">Payment receipt</h2></header>
+      <div className="flex justify-between gap-4 text-sm"><p><span className="font-semibold">Receipt no.</span> <span className="font-mono">{payment.id.slice(0,8).toUpperCase()}</span></p><p><span className="font-semibold">Date:</span> {formatDate(receiptDate)}</p></div>
+      <section className="grid gap-2 border-b border-black pb-4 text-sm sm:grid-cols-2"><p><strong>Student:</strong> {student?.full_name || "—"}</p><p><strong>Student code:</strong> {student?.student_code || "—"}</p><p><strong>Phone:</strong> {student?.phone || "—"}</p><p><strong>Course:</strong> {course?.name || "—"}</p><p><strong>Batch:</strong> {batch?.name || "—"}</p><p><strong>Branch:</strong> {branches}</p></section>
+      <div className="receipt-amount-box flex items-center justify-between gap-3 border-2 border-black bg-slate-100 p-4"><span className="text-sm font-semibold">Amount paid</span><strong className="text-2xl">৳{Number(payment.amount).toLocaleString("en-US")}</strong></div>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2"><div><dt className="font-semibold">Method</dt><dd>{methods[payment.method]}</dd></div><div><dt className="font-semibold">TrxID</dt><dd className="break-all">{payment.trx_id || "—"}</dd></div><div><dt className="font-semibold">Remaining due</dt><dd>{balance ? `৳${Number(balance.due).toLocaleString("en-US")}` : "—"}</dd></div></dl>
+      <footer className="border-t border-black pt-4 text-center text-sm font-semibold">Thank you for learning with Binary Academy</footer>
+    </article>}
+  </main>;
 }

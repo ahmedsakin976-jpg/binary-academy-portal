@@ -228,7 +228,7 @@ export default function StudentEnrollments({ studentId, studentBranch }: { stude
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold capitalize ${paymentStatusColors[payment.status]}`}>{payment.status}</span>
-                          {payment.status === "approved" && <Link to={`/admin/receipts/${payment.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 px-2.5 text-xs font-bold text-blue-700">Receipt</Link>}
+                          {payment.status === "approved" && <Link to={`/admin/payments/${payment.id}/receipt`} className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 px-2.5 text-xs font-bold text-blue-700">Receipt</Link>}
                         </div>
                       </div>
                     );
