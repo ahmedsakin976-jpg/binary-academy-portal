@@ -20,6 +20,7 @@ export default function StudentQuizPlay() {
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
   const locked = useRef(false);
+  const hiddenAt = useRef<number | null>(null);
 
   const retry = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
     let lastError: unknown;
@@ -68,6 +69,23 @@ export default function StudentQuizPlay() {
     const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1)), 1000);
     return () => window.clearInterval(timer);
   }, [current, loading]);
+
+  useEffect(() => {
+    if (!current || !attemptId) return;
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt.current = Date.now();
+      } else if (hiddenAt.current !== null) {
+        const secondsAway = Math.floor((Date.now() - hiddenAt.current) / 1000);
+        hiddenAt.current = null;
+        if (secondsAway >= 1) {
+          void supabase.rpc("quiz_log_activity", { p_attempt_id: attemptId, p_question_id: current.question.id, p_seconds: secondsAway }).then(() => undefined, () => undefined);
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [attemptId, current?.question.id]);
 
   const submitAnswer = useCallback(async (choice: string | null) => {
     if (!current || !attemptId || locked.current) return;
