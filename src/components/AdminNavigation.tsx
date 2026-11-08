@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpen, CalendarCheck, CalendarDays, ChevronUp, CircleHelp, ClipboardList, FolderOpen, Inbox, LayoutDashboard, LockKeyhole, LogOut, ReceiptText, Users, Video, Wallet, X } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, CalendarDays, ChevronUp, CircleHelp, ClipboardList, FolderOpen, Inbox, LayoutDashboard, LockKeyhole, LogOut, ReceiptText, Trophy, Users, Video, Wallet, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/design-system";
@@ -21,6 +21,7 @@ const links: NavigationItem[] = [
   { to: "/admin/materials", label: "Materials", icon: FolderOpen },
   { to: "/admin/exams", label: "Exams", icon: ClipboardList },
   { to: "/admin/quizzes", label: "Quizzes", icon: CircleHelp },
+  { to: "/admin/leaderboard", label: "Leaderboard", icon: Trophy },
 ];
 const phoneLinks = links.slice(0, 4);
 const moreLinks = [...links.slice(4), { to: "/change-password", label: "Change password", icon: LockKeyhole }];
