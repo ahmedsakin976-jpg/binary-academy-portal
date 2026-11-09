@@ -22,38 +22,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (active) setSession(data.session);
+      if (active) {
+        setSession(data.session);
+        // If we have a session, fetch the profile
+        if (data.session?.user) {
+          setLoading(true);
+          supabase.from("profiles").select("role, full_name").eq("id", data.session.user.id).single().then(({ data: profileData }) => {
+            if (active) {
+              const role = profileData?.role;
+              setProfile(role === "admin" || role === "teacher" || role === "student"
+                ? { role, full_name: profileData.full_name ?? null }
+                : null);
+              setLoading(false);
+            }
+          });
+        } else {
+          // No session, set loading to false
+          setProfile(null);
+          setLoading(false);
+        }
+      }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
+      if (!nextSession?.user) {
+        setProfile(null);
+        setLoading(false);
+      } else if (nextSession.user.user_metadata?.must_change_password === true) {
+        setProfile(null);
+        setLoading(false);
+      } else {
+        // Fetch profile for authenticated user
+        setLoading(true);
+        supabase.from("profiles").select("role, full_name").eq("id", nextSession.user.id).single().then(({ data: profileData }) => {
+          if (active) {
+            const role = profileData?.role;
+            setProfile(role === "admin" || role === "teacher" || role === "student"
+              ? { role, full_name: profileData.full_name ?? null }
+              : null);
+            setLoading(false);
+          }
+        });
+      }
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    if (!session?.user) {
-      setProfile(null);
-      setLoading(false);
-      return () => { active = false; };
-    }
-    if (session.user.user_metadata?.must_change_password === true) {
-      setProfile(null);
-      setLoading(false);
-      return () => { active = false; };
-    }
-    setLoading(true);
-    supabase.from("profiles").select("role, full_name").eq("id", session.user.id).single().then(({ data }) => {
-      if (active) {
-        const role = data?.role;
-        setProfile(role === "admin" || role === "teacher" || role === "student"
-          ? { role, full_name: data.full_name ?? null }
-          : null);
-        setLoading(false);
-      }
-    });
-    return () => { active = false; };
-  }, [session?.user.id, session?.user.user_metadata?.must_change_password]);
 
   const signIn = async (phone: string, password: string) => {
     let normalizedPhone = phone.replace(/[\s-]/g, "");
