@@ -14,6 +14,7 @@ const links = [
   { to: "/teacher/materials", label: "Materials", icon: FolderOpen },
   { to: "/teacher/exams", label: "Exams", icon: ClipboardList },
   { to: "/teacher/quizzes", label: "Quizzes", icon: CircleHelp },
+  { to: "/teacher/topics", label: "Topics", icon: BookOpen },
   { to: "/teacher/leaderboard", label: "Leaderboard", icon: Trophy },
 ];
 const phoneLinks = links.slice(0, 4);

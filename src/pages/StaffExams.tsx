@@ -8,19 +8,21 @@ import { supabase } from "@/lib/supabase";
 
 type Role = "admin" | "teacher";
 type Batch = { id: string; name: string };
-type Exam = { id: string; batch_id: string; title: string; exam_date: string; total_marks: number; published: boolean };
+type Topic = { id: string; name: string; is_active: boolean; sort_order: number };
+type Exam = { id: string; batch_id: string; title: string; exam_date: string; total_marks: number; published: boolean; topic_id: string | null; exam_type: "mcq" | "written" | "practical" | "mixed" };
 type Roster = { batch_id: string; student_id: string; full_name: string; phone: string };
 type SavedResult = { id: string; exam_id: string; student_id: string; marks: number | null; is_absent: boolean; note: string | null };
 type MarkRow = { student_id: string; full_name: string; phone: string; marks: string; is_absent: boolean; note: string | null };
 type RankedRow = MarkRow & { numericMarks: number; rank: number };
-type ExamForm = { batch_id: string; title: string; exam_date: string; total_marks: string };
-const emptyExam: ExamForm = { batch_id: "", title: "", exam_date: "", total_marks: "100" };
+type ExamForm = { batch_id: string; title: string; exam_date: string; total_marks: string; topic_id: string; exam_type: Exam["exam_type"] };
+const emptyExam: ExamForm = { batch_id: "", title: "", exam_date: "", total_marks: "100", topic_id: "", exam_type: "mixed" };
 function csvCell(value: string | number) { let text = String(value ?? ""); if (/^[=+\-@]/.test(text)) text = `'${text}`; return `"${text.replace(/"/g, '""')}"`; }
 
 export default function StaffExams() {
   const { user, profile, loading: authLoading } = useAuth();
   const rolePath = useLocation().pathname.startsWith("/admin") ? "admin" : "teacher";
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [topics, setTopics] = useState<Topic[]>([]);
   const [batchId, setBatchId] = useState("");
   const [exams, setExams] = useState<Exam[]>([]);
   const [selectedExam, setSelectedExam] = useState<Exam | null>(null);
@@ -39,14 +41,14 @@ export default function StaffExams() {
   const [publishSaving, setPublishSaving] = useState(false);
 
   const loadBatches = useCallback(async () => {
-    const { data, error: queryError } = await supabase.from("batches").select("id, name").order("name");
-    if (queryError) setError(queryError.message);
-    else { const rows = (data ?? []) as Batch[]; setBatches(rows); setBatchId(current => current || rows[0]?.id || ""); }
+    const [batchResult, topicResult] = await Promise.all([supabase.from("batches").select("id, name").order("name"), supabase.from("topics").select("id, name, is_active, sort_order").eq("is_active", true).order("sort_order")]);
+    if (batchResult.error || topicResult.error) setError(batchResult.error?.message ?? topicResult.error?.message ?? "Could not load form data.");
+    else { const rows = (batchResult.data ?? []) as Batch[]; setBatches(rows); setTopics((topicResult.data ?? []) as Topic[]); setBatchId(current => current || rows[0]?.id || ""); }
   }, []);
   const loadExams = useCallback(async () => {
     if (!batchId) { setExams([]); setSelectedExam(null); setLoading(false); return; }
     setLoading(true); setError("");
-    const { data, error: queryError } = await supabase.from("exams").select("id, batch_id, title, exam_date, total_marks, published").eq("batch_id", batchId).order("exam_date", { ascending: false });
+    const { data, error: queryError } = await supabase.from("exams").select("id, batch_id, title, exam_date, total_marks, published, topic_id, exam_type").eq("batch_id", batchId).order("exam_date", { ascending: false });
     if (queryError) setError(queryError.message);
     else {
       const rows = (data ?? []) as Exam[];
@@ -93,12 +95,12 @@ export default function StaffExams() {
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
 
   const startCreate = () => { setEditingExam(null); setExamForm({ ...emptyExam, batch_id: batchId }); setError(""); setExamModal(true); };
-  const startEdit = (exam: Exam) => { setEditingExam(exam); setExamForm({ batch_id: exam.batch_id, title: exam.title, exam_date: exam.exam_date.slice(0, 10), total_marks: String(exam.total_marks) }); setError(""); setExamModal(true); };
+  const startEdit = (exam: Exam) => { setEditingExam(exam); setExamForm({ batch_id: exam.batch_id, title: exam.title, exam_date: exam.exam_date.slice(0, 10), total_marks: String(exam.total_marks), topic_id: exam.topic_id ?? "", exam_type: exam.exam_type ?? "mixed" }); setError(""); setExamModal(true); };
   const saveExam = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError(""); setSavingExam(true);
     const totalMarks = Number(examForm.total_marks);
     if (!Number.isFinite(totalMarks) || totalMarks <= 0) { setError("Total marks must be greater than zero."); setSavingExam(false); return; }
-    const values = { batch_id: examForm.batch_id, title: examForm.title.trim(), exam_date: examForm.exam_date, total_marks: totalMarks };
+    const values = { batch_id: examForm.batch_id, title: examForm.title.trim(), exam_date: examForm.exam_date, total_marks: totalMarks, topic_id: examForm.topic_id || null, exam_type: examForm.exam_type };
     const result = editingExam ? await supabase.from("exams").update(values).eq("id", editingExam.id) : await supabase.from("exams").insert({ ...values, published: false });
     if (result.error) { setError(result.error.message); setSavingExam(false); return; }
     setSavingExam(false); setExamModal(false); await loadExams();
@@ -149,7 +151,7 @@ export default function StaffExams() {
       </Card> : <EmptyState title="Select an exam" help="Choose an exam to enter marks and view results."/>}</div>}
   </div>
   <Modal open={examModal} onOpenChange={setExamModal} title={editingExam ? "Edit exam" : "Create exam"} description="Set exam batch, date, and total marks." footer={<><Button variant="secondary" onClick={() => setExamModal(false)} disabled={savingExam}>Cancel</Button><Button type="submit" form="exam-form" loading={savingExam}>{savingExam ? "Saving…" : "Save exam"}</Button></>}>
-    <form id="exam-form" onSubmit={saveExam} className="space-y-4"><Select label="Batch" required value={examForm.batch_id} onChange={event => setExamForm(current => ({ ...current, batch_id: event.target.value }))}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select><Input label="Title" required value={examForm.title} onChange={event => setExamForm(current => ({ ...current, title: event.target.value }))}/><Input label="Exam date" required type="date" value={examForm.exam_date} onChange={event => setExamForm(current => ({ ...current, exam_date: event.target.value }))}/><Input label="Total marks" required type="number" min="0.01" step="any" value={examForm.total_marks} onChange={event => setExamForm(current => ({ ...current, total_marks: event.target.value }))}/>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
+    <form id="exam-form" onSubmit={saveExam} className="space-y-4"><Select label="Batch" required value={examForm.batch_id} onChange={event => setExamForm(current => ({ ...current, batch_id: event.target.value }))}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select><Input label="Title" required value={examForm.title} onChange={event => setExamForm(current => ({ ...current, title: event.target.value }))}/><Input label="Exam date" required type="date" value={examForm.exam_date} onChange={event => setExamForm(current => ({ ...current, exam_date: event.target.value }))}/><Select label="Exam type" value={examForm.exam_type} onChange={event => setExamForm(current => ({ ...current, exam_type: event.target.value as Exam["exam_type"] }))}><option value="mcq">MCQ</option><option value="written">Written</option><option value="practical">Practical</option><option value="mixed">Mixed</option></Select><Select label="Topic (only if this exam covers one chapter)" value={examForm.topic_id} onChange={event => setExamForm(current => ({ ...current, topic_id: event.target.value }))}><option value="">No single topic</option>{topics.map(topic => <option key={topic.id} value={topic.id}>{topic.name}</option>)}</Select><Input label="Total marks" required type="number" min="0.01" step="any" value={examForm.total_marks} onChange={event => setExamForm(current => ({ ...current, total_marks: event.target.value }))}/>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
   </Modal>
   <Modal open={!!publishTarget} onOpenChange={open => { if (!open) setPublishTarget(null); }} title={publishTarget?.published ? "Unpublish results?" : "Publish results?"} description={publishTarget?.published ? "Students will no longer see these results." : "Students will be able to see these published results."} footer={<><Button variant="secondary" onClick={() => setPublishTarget(null)}>Cancel</Button><Button loading={publishSaving} onClick={() => void publish()}>{publishTarget?.published ? "Unpublish" : "Publish"}</Button></>}>{null}</Modal>
   </>;

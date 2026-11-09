@@ -28,6 +28,7 @@ export default function StaffQuizzes() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [questionCounts, setQuestionCounts] = useState<Record<string, number>>({});
+  const [untaggedCounts, setUntaggedCounts] = useState<Record<string, number>>({});
   const [answerCounts, setAnswerCounts] = useState<Record<string, number>>({});
   const [attemptCounts, setAttemptCounts] = useState<Record<string, number>>({});
   const [batchFilter, setBatchFilter] = useState("all");
@@ -47,7 +48,7 @@ export default function StaffQuizzes() {
     const [batchResult, quizResult, questionResult, attemptResult, keyResult] = await Promise.all([
       supabase.from("batches").select("id, name").order("name"),
       supabase.from("quizzes").select("id, batch_id, title, description, opens_at, closes_at, per_question_seconds, full_marks_seconds, min_fraction, negative_marking, grace_seconds, shuffle_questions, questions_to_ask, shuffle_options, show_answers_after, status").order("opens_at", { ascending: false }),
-      supabase.from("quiz_questions").select("id, quiz_id"),
+      supabase.from("quiz_questions").select("id, quiz_id, topic_id"),
       supabase.from("quiz_attempts").select("id, quiz_id"),
       supabase.from("quiz_answer_keys").select("question_id"),
     ]);
@@ -58,7 +59,8 @@ export default function StaffQuizzes() {
     const counts = (rows: { quiz_id: string }[]) => rows.reduce<Record<string, number>>((acc, row) => { acc[row.quiz_id] = (acc[row.quiz_id] ?? 0) + 1; return acc; }, {});
     const quizByQuestion = new Map((questionResult.data ?? []).map(row => [row.id, row.quiz_id]));
     const answerCounts = (keyResult.data ?? []).reduce<Record<string, number>>((acc, row) => { const quizId = quizByQuestion.get(row.question_id); if (quizId) acc[quizId] = (acc[quizId] ?? 0) + 1; return acc; }, {});
-    setBatches(batchRows); setQuizzes(quizRows); setQuestionCounts(counts(questionResult.data ?? [])); setAnswerCounts(answerCounts); setAttemptCounts(counts(attemptResult.data ?? []));
+    const untaggedCounts = (questionResult.data ?? []).reduce<Record<string, number>>((acc, row) => { if (!row.topic_id) acc[row.quiz_id] = (acc[row.quiz_id] ?? 0) + 1; return acc; }, {});
+    setBatches(batchRows); setQuizzes(quizRows); setQuestionCounts(counts(questionResult.data ?? [])); setUntaggedCounts(untaggedCounts); setAnswerCounts(answerCounts); setAttemptCounts(counts(attemptResult.data ?? []));
     setSelected(current => current ? quizRows.find(row => row.id === current.id) ?? null : null);
     setLoading(false);
   }, []);

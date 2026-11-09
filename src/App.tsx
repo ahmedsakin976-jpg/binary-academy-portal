@@ -31,6 +31,7 @@ import StudentLeaderboard from "@/pages/StudentLeaderboard";
 import StudentQuizPlay from "@/pages/StudentQuizPlay";
 import StudentQuizResult from "@/pages/StudentQuizResult";
 import StaffQuizzes from "@/pages/StaffQuizzes";
+import StaffTopics from "@/pages/StaffTopics";
 import StaffQuizResults from "@/pages/StaffQuizResults";
 import StaffLeaderboard from "@/pages/StaffLeaderboard";
 import Apply from "@/pages/Apply";
@@ -79,6 +80,7 @@ const App = () => (
             <Route path="/admin/materials" element={<StaffMaterials />} />
             <Route path="/admin/exams" element={<StaffExams />} />
             <Route path="/admin/quizzes" element={<StaffQuizzes />} />
+            <Route path="/admin/topics" element={<StaffTopics />} />
             <Route path="/admin/quizzes/:quizId/results" element={<StaffQuizResults />} />
             <Route path="/admin/leaderboard" element={<StaffLeaderboard />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
@@ -89,6 +91,7 @@ const App = () => (
             <Route path="/teacher/materials" element={<StaffMaterials />} />
             <Route path="/teacher/exams" element={<StaffExams />} />
             <Route path="/teacher/quizzes" element={<StaffQuizzes />} />
+            <Route path="/teacher/topics" element={<StaffTopics />} />
             <Route path="/teacher/quizzes/:quizId/results" element={<StaffQuizResults />} />
             <Route path="/teacher/leaderboard" element={<StaffLeaderboard />} />
             <Route path="/student" element={<StudentPortalLayout />}>

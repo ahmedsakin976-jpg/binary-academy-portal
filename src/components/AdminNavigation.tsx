@@ -21,6 +21,7 @@ const links: NavigationItem[] = [
   { to: "/admin/materials", label: "Materials", icon: FolderOpen },
   { to: "/admin/exams", label: "Exams", icon: ClipboardList },
   { to: "/admin/quizzes", label: "Quizzes", icon: CircleHelp },
+  { to: "/admin/topics", label: "Topics", icon: BookOpen },
   { to: "/admin/leaderboard", label: "Leaderboard", icon: Trophy },
 ];
 const phoneLinks = links.slice(0, 4);
