@@ -124,6 +124,10 @@
   .receipt-amount-box { background: #eee !important; color: #000 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
+.sidebar-nav-scroll { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.sidebar-nav-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-nav-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--border-strong); }
+.sidebar-nav-scroll::-webkit-scrollbar-track { background: transparent; }
 .app-shell-main { width: 100%; min-height: 100dvh; min-width: 0; overflow-x: clip; padding: 64px 16px calc(88px + env(safe-area-inset-bottom)); }
 .app-shell-content { width: 100%; max-width: 1120px; min-width: 0; margin-inline: auto; }
 .app-shell-public .app-shell-main { padding: 0; }
