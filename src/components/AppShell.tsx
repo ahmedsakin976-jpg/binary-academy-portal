@@ -1,5 +1,6 @@
-import { useCallback, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { Moon, Sun } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import AdminNavigation from "@/components/AdminNavigation";
 import StaffNavigation from "@/components/StaffNavigation";

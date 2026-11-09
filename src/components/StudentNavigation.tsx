@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Award, Bell, BookOpen, CalendarCheck, ChevronUp, ClipboardList, CreditCard, FolderOpen, Home, LockKeyhole, LogOut, Trophy, Video, X } from "lucide-react";
+import { Award, Bell, BookOpen, CalendarCheck, ChevronUp, ClipboardList, CreditCard, FolderOpen, Home, LockKeyhole, LogOut, Moon, Sun, Trophy, Video, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 
 const links = [
@@ -26,13 +26,33 @@ export default function StudentNavigation() {
   const initial = name.slice(0, 1).toUpperCase();
   const currentPage = links.find(item => pathname === item.to || pathname.startsWith(`${item.to}/`))?.label ?? "Student";
   useEffect(() => { document.querySelector<HTMLElement>(".app-rail .nav-link[aria-current='page']")?.scrollIntoView({ block: "nearest" }); }, [pathname]);
+  const ThemeToggle = () => {
+    const [isDark, setIsDark] = useState(() => {
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const stored = localStorage.getItem("color-scheme");
+      return stored ? stored === "dark" : prefersDark;
+    });
+    useEffect(() => {
+      localStorage.setItem("color-scheme", isDark ? "dark" : "light");
+      document.documentElement.classList.toggle("dark", isDark);
+    }, [isDark]);
+    return (
+      <button
+        aria-label="Dark mode"
+        onClick={() => setIsDark((prev) => !prev)}
+        className="rounded-full p-1.5 transition-colors duration-150 hover:bg-[var(--surface-subtle)]"
+      >
+        {isDark ? <Sun size={18} strokeWidth={1.5}/> : <Moon size={18} strokeWidth={1.5}/>}
+      </button>
+    );
+  };
   return <>
     <aside className="app-rail no-print fixed inset-y-0 left-0 z-30 hidden h-dvh w-[72px] flex-col border-r border-[var(--border)] bg-[var(--surface)] px-2 py-5 md:flex lg:w-[240px] lg:px-4 lg:py-6">
       <div className="mb-4 flex shrink-0 items-center gap-3 px-1 lg:mb-6 lg:px-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--accent-600)] text-white"><BookOpen size={20}/></span><span className="brand-label text-[16px] font-semibold">Binary Academy</span></div>
       <nav aria-label="Student navigation" className="sidebar-nav-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">{links.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} title={label} aria-label={label} className={({ isActive }) => `nav-link relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium ${isActive ? "bg-[var(--accent-50)] text-[var(--accent-700)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"}`}><Icon size={20}/><span className="nav-label">{label}</span></NavLink>)}</nav>
-      <div className="shrink-0 border-t border-[var(--border)] pt-4"><div className="flex items-center gap-3 px-2 py-2"><span title={name} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--surface-subtle)] text-[14px] font-semibold">{initial}</span><div className="user-details min-w-0 flex-1"><p className="truncate text-[14px] font-medium">{name}</p><span className="inline-flex rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px]">Student</span></div><button onClick={() => void signOut()} title="Log out" aria-label="Log out" className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-[var(--surface-subtle)]"><LogOut size={20}/></button></div></div>
+      <div className="shrink-0 border-t border-[var(--border)] pt-4"><div className="flex items-center gap-3 px-2 py-2"><span title={name} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--surface-subtle)] text-[14px] font-semibold">{initial}</span><div className="user-details min-w-0 flex-1"><p className="truncate text-[14px] font-medium">{name}</p><span className="inline-flex rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px]">Student</span></div><ThemeToggle/><button onClick={() => void signOut()} title="Log out" aria-label="Log out" className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-[var(--surface-subtle)]"><LogOut size={20}/></button></div></div>
     </aside>
-    <header className="no-print fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 md:hidden"><span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{currentPage}</span><details className="relative"><summary aria-label="Account menu" className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full bg-[var(--accent-50)] font-semibold text-[var(--accent-700)]">{initial}</summary><div className="soft-shadow absolute right-0 top-12 z-40 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"><p className="truncate text-[14px] font-medium">{name}</p><p className="mb-2 text-[12px] text-[var(--text-muted)]">Student</p><button onClick={() => void signOut()} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[14px] font-medium hover:bg-[var(--surface-subtle)]"><LogOut size={20}/>Log out</button></div></details></header>
+    <header className="no-print fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 md:hidden"><span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{currentPage}</span><details className="relative"><summary aria-label="Account menu" className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full bg-[var(--accent-50)] font-semibold text-[var(--accent-700)]">{initial}</summary><div className="soft-shadow absolute right-0 top-12 z-40 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"><p className="truncate text-[14px] font-medium">{name}</p><p className="mb-2 text-[12px] text-[var(--text-muted)]">Student</p><ThemeToggle/><button onClick={() => void signOut()} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[14px] font-medium hover:bg-[var(--surface-subtle)]"><LogOut size={20}/>Log out</button></div></details></header>
     <nav aria-label="Student navigation" className="no-print fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-[var(--border)] bg-[var(--surface)] px-2 pb-[env(safe-area-inset-bottom)] pt-1 md:hidden">{phoneLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} aria-label={label} className={({ isActive }) => `flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[12px] font-medium ${isActive ? "text-[var(--accent-700)]" : "text-[var(--text-secondary)]"}`}><Icon size={20}/><span className="max-w-full truncate">{label}</span></NavLink>)}<button type="button" aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen(true)} className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[12px] font-medium text-[var(--text-secondary)]"><ChevronUp size={20}/><span>More</span></button></nav>
     <Dialog.Root open={moreOpen} onOpenChange={setMoreOpen}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-40 bg-[var(--overlay-scrim)]"/><Dialog.Content className="sidebar-more-sheet soft-shadow fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto overscroll-contain rounded-t-xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(20px+env(safe-area-inset-bottom))]"><div className="mb-4 flex items-center justify-between"><Dialog.Title className="text-[20px] font-semibold">More</Dialog.Title><Dialog.Close aria-label="Close menu" className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-[var(--surface-subtle)]"><X size={20}/></Dialog.Close></div><nav aria-label="More student sections" className="space-y-1">{moreLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-lg px-3 text-[14px] font-medium ${isActive ? "bg-[var(--accent-50)] text-[var(--accent-700)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"}`}><Icon size={20}/>{label}</NavLink>)}</nav></Dialog.Content></Dialog.Portal></Dialog.Root>
   </>;
