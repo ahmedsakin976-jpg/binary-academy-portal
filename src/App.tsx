@@ -10,6 +10,7 @@ import AdminStudents from "@/pages/AdminStudents";
 import AdminStudentDetail from "@/pages/AdminStudentDetail";
 import TeacherStudents from "@/pages/TeacherStudents";
 import TeacherStudentDetail from "@/pages/TeacherStudentDetail";
+import StudentIndex from "@/pages/StudentIndex";
 import AdminBatches from "@/pages/AdminBatches";
 import AdminPayments from "@/pages/AdminPayments";
 import AdminDues from "@/pages/AdminDues";
@@ -70,6 +71,7 @@ const App = () => (
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route path="/admin/students/:id" element={<AdminStudentDetail />} />
+            <Route path="/admin/student-index" element={<StudentIndex />} />
             <Route path="/admin/inquiries" element={<AdminInquiries />} />
             <Route path="/admin/batches" element={<AdminBatches />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
@@ -88,6 +90,7 @@ const App = () => (
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
             <Route path="/teacher/students" element={<TeacherStudents />} />
             <Route path="/teacher/students/:id" element={<TeacherStudentDetail />} />
+            <Route path="/teacher/student-index" element={<StudentIndex />} />
             <Route path="/teacher/attendance" element={<StaffAttendance />} />
             <Route path="/teacher/attendance/report" element={<StaffAttendance />} />
             <Route path="/teacher/notices" element={<StaffNotices />} />

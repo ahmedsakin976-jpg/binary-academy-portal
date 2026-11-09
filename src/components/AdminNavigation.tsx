@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpen, CalendarCheck, CalendarDays, ChevronUp, CircleHelp, ClipboardList, FolderOpen, Inbox, LayoutDashboard, LockKeyhole, LogOut, ReceiptText, Trophy, Users, Video, Wallet, X } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, CalendarDays, ChevronUp, CircleHelp, ClipboardList, FolderOpen, Gauge, Inbox, LayoutDashboard, LockKeyhole, LogOut, ReceiptText, Trophy, Users, Video, Wallet, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/design-system";
@@ -11,6 +11,7 @@ type Props = { allowNavigation?: () => boolean };
 const links: NavigationItem[] = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/students", label: "Students", icon: Users },
+  { to: "/admin/student-index", label: "Student Index", icon: Gauge },
   { to: "/admin/batches", label: "Batches", icon: CalendarDays },
   { to: "/admin/payments", label: "Payments", icon: ReceiptText },
   { to: "/admin/dues", label: "Dues", icon: Wallet },
