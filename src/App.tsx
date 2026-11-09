@@ -8,6 +8,8 @@ import RoleDashboard from "@/components/RoleDashboard";
 import AppShell from "@/components/AppShell";
 import AdminStudents from "@/pages/AdminStudents";
 import AdminStudentDetail from "@/pages/AdminStudentDetail";
+import TeacherStudents from "@/pages/TeacherStudents";
+import TeacherStudentDetail from "@/pages/TeacherStudentDetail";
 import AdminBatches from "@/pages/AdminBatches";
 import AdminPayments from "@/pages/AdminPayments";
 import AdminDues from "@/pages/AdminDues";
@@ -84,6 +86,8 @@ const App = () => (
             <Route path="/admin/quizzes/:quizId/results" element={<StaffQuizResults />} />
             <Route path="/admin/leaderboard" element={<StaffLeaderboard />} />
             <Route path="/teacher" element={<RoleDashboard role="teacher" />} />
+            <Route path="/teacher/students" element={<TeacherStudents />} />
+            <Route path="/teacher/students/:id" element={<TeacherStudentDetail />} />
             <Route path="/teacher/attendance" element={<StaffAttendance />} />
             <Route path="/teacher/attendance/report" element={<StaffAttendance />} />
             <Route path="/teacher/notices" element={<StaffNotices />} />
