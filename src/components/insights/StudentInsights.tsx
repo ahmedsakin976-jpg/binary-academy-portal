@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Badge, Button, Card, EmptyState, SegmentedControl, Select, Skeleton } from "@/components/design-system";
+import { Badge, BadgeTone, Button, Card, ConfirmDialog, EmptyState, Input, Modal, SegmentedControl, Select, Skeleton, Textarea, Toggle } from "@/components/design-system";
+import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
 
 export type Audience = "staff" | "student" | "guardian";
@@ -68,4 +69,216 @@ export function MistakePatterns({ studentId, audience }: { studentId: string; au
 }
 export function StudentPerformanceTab({ studentId, audience }: { studentId: string; audience: Audience }) {
   return <div className="space-y-4"><IndexSummaryCard studentId={studentId} audience={audience}/><IndexTrendChart studentId={studentId} audience={audience}/><TopicBars studentId={studentId} audience={audience}/><ExamTypeSplit studentId={studentId} audience={audience}/>{audience === "staff" && <MistakePatterns studentId={studentId} audience="staff"/>}</div>;
+}
+
+type Note = { id: string; student_id: string; note_type: string; body: string; contact_with: string | null; outcome: string | null; follow_up_on: string | null; follow_up_done: boolean; created_by: string; created_at: string; author_name: string | null; author_role: string | null };
+type ProfileRow = { student_id: string; prior_result: string | null; entry_score: number | null; target_result: string | null; goal_text: string | null; interests: string | null; updated_at: string | null };
+
+const NOTE_TYPES: { value: string; label: string }[] = [
+  { value: "observation", label: "Observation" },
+  { value: "strength", label: "Strength" },
+  { value: "concern", label: "Concern" },
+  { value: "intervention", label: "Intervention" },
+  { value: "parent_contact", label: "Parent contact" },
+];
+const typeLabel = (value: string) => NOTE_TYPES.find(t => t.value === value)?.label ?? value;
+const typeTone: Record<string, BadgeTone> = { observation: "info", strength: "success", concern: "danger", intervention: "warning", parent_contact: "neutral" };
+const dhakaDate = (iso: string | null) => iso ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso.length === 10 ? `${iso}T00:00:00+06:00` : iso)) : "—";
+const isOverdue = (dateStr: string | null) => dateStr ? dateStr < new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) : false;
+
+export function StudentNotesTab({ studentId, audience }: { studentId: string; audience: Audience }) {
+  const { user, profile } = useAuth();
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Note | null>(null);
+  const [deleting, setDeleting] = useState<Note | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [type, setType] = useState("observation");
+  const [body, setBody] = useState("");
+  const [contactWith, setContactWith] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [followUpOn, setFollowUpOn] = useState("");
+
+  const loadNotes = useCallback(async () => {
+    if (!studentId) return;
+    setLoading(true); setError("");
+    const { data, error: notesError } = await supabase
+      .from("student_notes")
+      .select("id, student_id, note_type, body, contact_with, outcome, follow_up_on, follow_up_done, created_by, created_at")
+      .eq("student_id", studentId)
+      .order("created_at", { ascending: false });
+    if (notesError) { setError("Could not load notes."); setLoading(false); return; }
+    const rows = (data ?? []) as Note[];
+    const authorIds = profile?.role === "admin" ? [...new Set(rows.map(r => r.created_by).filter(Boolean))] : [];
+    let authorMap: Record<string, { full_name: string | null; role: string | null }> = {};
+    if (authorIds.length) {
+      const { data: profData } = await supabase.from("profiles").select("id, full_name, role").in("id", authorIds);
+      authorMap = Object.fromEntries((profData ?? []).map(p => [p.id, { full_name: p.full_name, role: p.role }]));
+    }
+    setNotes(rows.map(r => ({ ...r, author_name: authorMap[r.created_by]?.full_name ?? null, author_role: authorMap[r.created_by]?.role ?? null })));
+    setLoading(false);
+  }, [studentId, profile?.role]);
+
+  useEffect(() => { void loadNotes(); }, [loadNotes]);
+
+  const canEdit = (note: Note) => audience === "staff" && (note.created_by === user?.id || profile?.role === "admin");
+  const canDelete = canEdit;
+  const isAdmin = profile?.role === "admin";
+  const authorName = (note: Note) => note.created_by === user?.id ? "You" : (note.author_name || (isAdmin ? (note.author_role === "teacher" ? "Staff" : note.author_name) : "Staff"));
+
+  const openAdd = () => { setEditing(null); setType("observation"); setBody(""); setContactWith(""); setOutcome(""); setFollowUpOn(""); setOpen(true); };
+  const openEdit = (note: Note) => { setEditing(note); setType(note.note_type); setBody(note.body); setContactWith(note.contact_with ?? ""); setOutcome(note.outcome ?? ""); setFollowUpOn(note.follow_up_on ?? ""); setOpen(true); };
+
+  const saveNote = async () => {
+    if (body.trim().length < 3 || body.length > 2000) return;
+    setSaving(true);
+    const payload: Record<string, unknown> = { student_id: studentId, note_type: type, body: body.trim(), contact_with: type === "parent_contact" ? (contactWith.trim() || null) : null, outcome: outcome.trim() || null, follow_up_on: followUpOn || null };
+    if (editing) {
+      const { error: updateError } = await supabase.from("student_notes").update(payload).eq("id", editing.id);
+      if (updateError) { setError("Could not update note."); setSaving(false); return; }
+    } else {
+      const { error: insertError } = await supabase.from("student_notes").insert(payload);
+      if (insertError) { setError("Could not add note."); setSaving(false); return; }
+    }
+    setOpen(false); setEditing(null); setBody(""); setContactWith(""); setOutcome(""); setFollowUpOn(""); setError(""); await loadNotes(); setSaving(false);
+  };
+
+  const deleteNote = async (note: Note) => {
+    setDeleting(null);
+    const { error: delError } = await supabase.from("student_notes").delete().eq("id", note.id);
+    if (delError) { setError("Could not delete note."); return; }
+    setError(""); await loadNotes();
+  };
+
+  const toggleDone = async (note: Note) => {
+    const { error: toggleError } = await supabase.from("student_notes").update({ follow_up_done: !note.follow_up_done }).eq("id", note.id);
+    if (toggleError) { setError("Could not update follow-up status."); return; }
+    await loadNotes();
+  };
+
+  const filtered = notes.filter(n => filter === "all" || n.note_type === filter);
+
+  if (loading) return <Card title="Notes"><Skeleton className="h-32 w-full"/><Skeleton className="h-32 w-full mt-3"/></Card>;
+  if (error) return <Card title="Notes"><div role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-sm text-[var(--status-danger-text)]">{error}<Button variant="ghost" onClick={() => void loadNotes()}>Retry</Button></div></Card>;
+
+  return <div className="space-y-4">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <p className="text-sm text-[var(--text-secondary)] mb-3">Write facts that you would be comfortable showing the family. Do not record fees, health or family problems.</p>
+      <div className="space-y-3">
+        <Select label="Type" value={type} onChange={e => setType(e.target.value)}>
+          {NOTE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </Select>
+        <Textarea label="Note" value={body} onChange={e => setBody(e.target.value)} helper="3 to 2000 characters" className="min-h-[100px]"/>
+        {type === "parent_contact" && <Input label="Spoke with" value={contactWith} onChange={e => setContactWith(e.target.value)} helper="e.g. Mother"/>}
+        <Input label="Outcome or agreement (optional)" value={outcome} onChange={e => setOutcome(e.target.value)}/>
+        <Input type="date" label="Follow up on (optional)" value={followUpOn} onChange={e => setFollowUpOn(e.target.value)}/>
+        <Button type="button" onClick={() => void saveNote()} loading={saving} disabled={body.trim().length < 3 || body.length > 2000}>{editing ? "Update note" : "Add note"}</Button>
+      </div>
+    </div>
+
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Filter by type</span>
+      <SegmentedControl value={filter} onChange={setFilter} items={[{ value: "all", label: "All" }, ...NOTE_TYPES.map(t => ({ value: t.value, label: t.label }))]}/>
+    </div>
+
+    {!filtered.length ? <EmptyState title="No notes yet" help="Add a note to get started."/> : <div className="space-y-3">
+      {filtered.map(note => {
+        const overdue = !note.follow_up_done && note.follow_up_on && isOverdue(note.follow_up_on);
+        return <article key={note.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <Badge tone={typeTone[note.note_type] ?? "neutral"}>{typeLabel(note.note_type)}</Badge>
+            {overdue && <Badge tone="warning">Overdue follow-up</Badge>}
+            <span className="text-xs text-[var(--text-muted)]">{dhakaDate(note.created_at)}</span>
+          </div>
+          <p className="mb-1 text-xs text-[var(--text-muted)]">{authorName(note)}</p>
+          <p className="mb-2 text-sm text-[var(--text-primary)]">{note.body}</p>
+          {note.contact_with && <p className="mb-2 text-sm text-[var(--text-secondary)]"><span className="font-medium">Spoke with:</span> {note.contact_with}</p>}
+          {note.outcome && <p className="mb-2 text-sm text-[var(--text-secondary)]"><span className="font-medium">Outcome:</span> {note.outcome}</p>}
+          {note.follow_up_on && <p className="mb-2 flex items-start gap-2 text-sm text-[var(--text-secondary)]"><span className="font-medium shrink-0">Follow up on:</span> <span>{dhakaDate(note.follow_up_on)}</span>{overdue ? <span className="ml-1 text-xs font-medium text-[var(--status-danger-text)]">· Overdue</span> : null}</p>}
+          {note.follow_up_on && canEdit(note) && <Toggle checked={note.follow_up_done} onChange={() => void toggleDone(note)} label={`Mark follow-up as ${note.follow_up_done ? "not done" : "done"}`} disabled={saving}/>}
+          {canEdit(note) && <div className="mt-3 flex items-center gap-2">
+            <Button variant="ghost" onClick={() => openEdit(note)} disabled={saving}>Edit</Button>
+            <Button variant="danger" onClick={() => setDeleting(note)} disabled={saving}>Delete</Button>
+          </div>}
+        </article>;
+      })}
+    </div>}
+
+    <ConfirmDialog open={!!deleting} onOpenChange={open => { if (!open) setDeleting(null); }} title="Delete note?" description="This note will be removed permanently." onConfirm={() => deleting && deleteNote(deleting)} loading={saving} confirmLabel="Delete"/>
+    <Modal open={open} onOpenChange={setOpen} title="Edit note" description="Make your changes and save." footer={<><Button variant="secondary" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button type="button" onClick={() => void saveNote()} loading={saving} disabled={body.trim().length < 3 || body.length > 2000}>Update note</Button></>}>
+      <div className="space-y-3">
+        <Select label="Type" value={type} onChange={e => setType(e.target.value)}>
+          {NOTE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </Select>
+        <Textarea label="Note" value={body} onChange={e => setBody(e.target.value)} helper="3 to 2000 characters" className="min-h-[100px]"/>
+        {type === "parent_contact" && <Input label="Spoke with" value={contactWith} onChange={e => setContactWith(e.target.value)} helper="e.g. Mother"/>}
+        <Input label="Outcome or agreement (optional)" value={outcome} onChange={e => setOutcome(e.target.value)}/>
+        <Input type="date" label="Follow up on (optional)" value={followUpOn} onChange={e => setFollowUpOn(e.target.value)}/>
+      </div>
+    </Modal>
+  </div>;
+}
+
+export function StudentGoalsTab({ studentId, audience }: { studentId: string; audience: Audience }) {
+  const { user, profile } = useAuth();
+  const [profileData, setProfileData] = useState<ProfileRow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [priorResult, setPriorResult] = useState("");
+  const [entryScore, setEntryScore] = useState("");
+  const [targetResult, setTargetResult] = useState("");
+  const [goalText, setGoalText] = useState("");
+  const [interests, setInterests] = useState("");
+
+  const loadProfile = useCallback(async () => {
+    if (!studentId) return;
+    setLoading(true); setError("");
+    const { data, error: profError } = await supabase.from("student_profiles").select("*").eq("student_id", studentId).maybeSingle();
+    if (profError) { setError("Could not load goals."); setLoading(false); return; }
+    setProfileData((data ?? null) as ProfileRow | null);
+    if (data) {
+      setPriorResult(data.prior_result ?? "");
+      setEntryScore(data.entry_score != null ? String(data.entry_score) : "");
+      setTargetResult(data.target_result ?? "");
+      setGoalText(data.goal_text ?? "");
+      setInterests(data.interests ?? "");
+    }
+    setLoading(false);
+  }, [studentId]);
+
+  useEffect(() => { void loadProfile(); }, [loadProfile]);
+
+  const saveProfile = async () => {
+    if (goalText.length > 500) { setError("Goal text must be 500 characters or less."); return; }
+    if (interests.length > 300) { setError("Interests must be 300 characters or less."); return; }
+    const score = entryScore.trim() ? Number(entryScore) : null;
+    if (score != null && (score < 0 || score > 100)) { setError("Entry score must be between 0 and 100."); return; }
+    setSaving(true); setError("");
+    const payload = { student_id: studentId, prior_result: priorResult.trim() || null, entry_score: score, target_result: targetResult.trim() || null, goal_text: goalText.trim(), interests: interests.trim() || null };
+    const { error: upsertError } = await supabase.from("student_profiles").upsert(payload, { onConflict: "student_id" });
+    if (upsertError) { setError("Could not save goals."); setSaving(false); return; }
+    setError(""); await loadProfile(); setSaving(false);
+  };
+
+  if (loading) return <Card title="Goals"><Skeleton className="h-32 w-full"/><Skeleton className="h-32 w-full mt-3"/></Card>;
+  if (error) return <Card title="Goals"><div role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-sm text-[var(--status-danger-text)]">{error}<Button variant="ghost" onClick={() => void loadProfile()}>Retry</Button></div></Card>;
+
+  return <div className="space-y-4">
+    <Card title="Student goals">
+      <p className="text-sm text-[var(--text-secondary)] mb-3">Shown to the student and guardian.</p>
+      <div className="space-y-3">
+        <Input label="Prior result (e.g. SSC ICT: A+)" value={priorResult} onChange={e => setPriorResult(e.target.value)}/>
+        <Input type="number" label="Entry score (0-100)" value={entryScore} onChange={e => setEntryScore(e.target.value)} helper="0 to 100"/>
+        <Input label="Target result" value={targetResult} onChange={e => setTargetResult(e.target.value)}/>
+        <Textarea label="Goal text" value={goalText} onChange={e => setGoalText(e.target.value)} helper="Max 500 characters" className="min-h-[100px]"/>
+        <Textarea label="Interests" value={interests} onChange={e => setInterests(e.target.value)} helper="Max 300 characters" className="min-h-[100px]"/>
+        <Button type="button" onClick={() => void saveProfile()} loading={saving} disabled={saving}>Save goals</Button>
+      </div>
+      {profileData?.updated_at && <p className="mt-3 text-xs text-[var(--text-muted)]">Last updated {dhakaDate(profileData.updated_at)}</p>}
+    </Card>
+  </div>;
 }
