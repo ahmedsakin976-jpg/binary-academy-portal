@@ -118,7 +118,21 @@ const MONTHS: { value: string; label: string }[] = (() => {
 })();
 
 function formatMoney(value: number) {
-  return `৳ ${Number(value || 0).toLocaleString("en-US")}`;
+  return `৳ ${Number(value ?? 0).toLocaleString("en-US")}`;
+}
+function normalizeOverview(data: OverviewData): OverviewData {
+  return {
+    ...data,
+    attention: Object.fromEntries(
+      Object.entries(data.attention).map(([key, value]) => [key, Number(value)])
+    ) as OverviewData["attention"],
+    stats: Object.fromEntries(
+      Object.entries(data.stats).map(([key, value]) => [key, value == null ? null : Number(value)])
+    ) as OverviewData["stats"],
+    monthly_collection: data.monthly_collection.map(row => ({ ...row, total: Number(row.total) })),
+    top_dues: data.top_dues.map(row => ({ ...row, due: Number(row.due), overdue_amount: Number(row.overdue_amount), days_since: Number(row.days_since) })),
+    recent_activity: data.recent_activity.map(row => ({ ...row, amount: row.amount == null ? null : Number(row.amount) })),
+  };
 }
 function formatDateDhaka(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" });
@@ -186,14 +200,18 @@ export default function AdminDashboard() {
     setToday(null);
     try {
       const [ovRes, todayRes] = await Promise.all([
-        supabase.rpc("admin_dash_overview", { p_branch: branch, p_month: month }),
+        supabase.rpc("admin_dash_overview", { p_branch: branch ?? null, p_month: month ?? null }),
         supabase.rpc("staff_dash_today"),
       ]);
       if (ovRes.error) throw ovRes.error;
-      if (todayRes.error) throw todayRes.error;
-      setOverview(ovRes.data as OverviewData);
-      setToday(todayRes.data as TodayData);
+      setOverview(normalizeOverview(ovRes.data as OverviewData));
+      if (todayRes.error) {
+        console.error("staff_dash_today failed:", todayRes.error);
+      } else {
+        setToday(todayRes.data as TodayData);
+      }
     } catch (err: any) {
+      console.error("admin_dash_overview failed:", err);
       setError(err?.message || "Could not load dashboard data.");
     } finally {
       setLoading(false);
@@ -400,7 +418,7 @@ export default function AdminDashboard() {
             </button>
             <select
               value={branch ?? ""}
-              onChange={(e) => setBranch(e.target.value as Branch | null)}
+              onChange={(e) => setBranch((e.target.value || null) as Branch | null)}
               className="form-input text-[13px]"
             >
               {BRANCHES.map(b => (
