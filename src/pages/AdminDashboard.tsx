@@ -186,14 +186,25 @@ export default function AdminDashboard() {
     setToday(null);
     try {
       const [ovRes, todayRes] = await Promise.all([
-        supabase.rpc("admin_dash_overview", { p_branch: branch, p_month: month }),
+        supabase.rpc("admin_dash_overview", {
+          p_branch: branch ?? null,
+          p_month: month,
+        }),
         supabase.rpc("staff_dash_today"),
       ]);
-      if (ovRes.error) throw ovRes.error;
-      if (todayRes.error) throw todayRes.error;
+      if (ovRes.error) {
+        console.error("admin_dash_overview failed:", ovRes.error);
+        throw ovRes.error;
+      }
       setOverview(ovRes.data as OverviewData);
-      setToday(todayRes.data as TodayData);
+      if (todayRes.error) {
+        console.error("staff_dash_today failed:", todayRes.error);
+        setToday(null);
+      } else {
+        setToday(todayRes.data as TodayData);
+      }
     } catch (err: any) {
+      console.error("Could not load admin dashboard overview:", err);
       setError(err?.message || "Could not load dashboard data.");
     } finally {
       setLoading(false);
@@ -274,69 +285,81 @@ export default function AdminDashboard() {
   const updatedAgo = data?.generated_at ? relativeTime(data.generated_at) : "just now";
 
   const stats = data?.stats;
-  const monthly = data?.monthly_collection ?? [];
-  const topDues = data?.top_dues ?? [];
-  const recentActivity = data?.recent_activity ?? [];
+  const monthly = (data?.monthly_collection ?? []).map(row => ({
+    ...row,
+    total: Number(row.total ?? 0),
+  }));
+  const topDues = (data?.top_dues ?? []).map(row => ({
+    ...row,
+    due: Number(row.due ?? 0),
+    overdue_amount: Number(row.overdue_amount ?? 0),
+    days_since: Number(row.days_since ?? 0),
+  }));
+  const recentActivity = (data?.recent_activity ?? []).map(row => ({
+    ...row,
+    amount: row.amount == null ? null : Number(row.amount),
+  }));
 
-  const collected = stats?.collected ?? 0;
-  const collectedPrev = stats?.collected_prev ?? 0;
+  const attention = data?.attention;
+  const collected = Number(stats?.collected ?? 0);
+  const collectedPrev = Number(stats?.collected_prev ?? 0);
   const collectedDelta =
     collectedPrev === 0
       ? null
       : ((collected - collectedPrev) / collectedPrev) * 100;
-  const totalDue = stats?.total_due ?? 0;
-  const studentsWithDue = stats?.students_with_due ?? 0;
-  const activeStudents = stats?.active_students ?? 0;
-  const newStudents = stats?.new_students ?? 0;
-  const newStudentsPrev = stats?.new_students_prev ?? 0;
+  const totalDue = Number(stats?.total_due ?? 0);
+  const studentsWithDue = Number(stats?.students_with_due ?? 0);
+  const activeStudents = Number(stats?.active_students ?? 0);
+  const newStudents = Number(stats?.new_students ?? 0);
+  const newStudentsPrev = Number(stats?.new_students_prev ?? 0);
   const newStudentsDelta = newStudents - newStudentsPrev;
-  const attendance7d = stats?.attendance_7d;
-  const attendancePrev7d = stats?.attendance_prev_7d;
-  const attendanceRecords = stats?.attendance_records_7d ?? 0;
-  const collectionRate = stats?.collection_rate;
-  const payableTotal = stats?.payable_total ?? 0;
-  const paidTotal = stats?.paid_total ?? 0;
+  const attendance7d = stats?.attendance_7d == null ? null : Number(stats.attendance_7d);
+  const attendancePrev7d = stats?.attendance_prev_7d == null ? null : Number(stats.attendance_prev_7d);
+  const attendanceRecords = Number(stats?.attendance_records_7d ?? 0);
+  const collectionRate = stats?.collection_rate == null ? null : Number(stats.collection_rate);
+  const payableTotal = Number(stats?.payable_total ?? 0);
+  const paidTotal = Number(stats?.paid_total ?? 0);
 
   // Build attention chips
     const attentionChips: AttentionChip[] = [
       {
         label: "payments to approve",
-        count: 0,
+        count: Number(attention?.pending_payments ?? 0),
         href: "/admin/payments",
         tone: "amber" as const,
         icon: <CreditCard size={16} strokeWidth={1.5} />,
       },
       {
         label: "new applications",
-        count: 0,
+        count: Number(attention?.new_applications ?? 0),
         href: "/admin/inquiries",
         tone: "neutral" as const,
         icon: <HelpCircle size={16} strokeWidth={1.5} />,
       },
       {
         label: "dues older than 30 days",
-        count: 0,
+        count: Number(attention?.dues_30_plus ?? 0),
         href: "/admin/dues",
         tone: "amber" as const,
         icon: <Calendar size={16} strokeWidth={1.5} />,
       },
       {
         label: "students without a login",
-        count: 0,
+        count: Number(attention?.no_login ?? 0),
         href: "/admin/students",
         tone: "neutral" as const,
         icon: <Users size={16} strokeWidth={1.5} />,
       },
       {
         label: "have not changed their password",
-        count: 0,
+        count: Number(attention?.password_not_changed ?? 0),
         href: "/admin/students",
         tone: "neutral" as const,
         icon: <X size={16} strokeWidth={1.5} />,
       },
       {
         label: "not enrolled in a batch",
-        count: 0,
+        count: Number(attention?.unenrolled ?? 0),
         href: "/admin/students",
         tone: "neutral" as const,
         icon: <GraduationCap size={16} strokeWidth={1.5} />,
