@@ -328,14 +328,32 @@ export default function StudentHome() {
         </div>
 
         <aside className="space-y-5">
-          <Card title={`Batch rank this month · ${monthLabel}`} className={cardClass}>
-            <p className="-mt-2 mb-4 text-xs uppercase tracking-wider text-slate-400">Resets every month</p>
-            {batches.length > 1 && <Select label="Batch" value={activeBatchId} onChange={event => setBatchId(event.target.value)}>{batches.map(batch => <option key={batch.batch_id} value={batch.batch_id}>{batch.name}</option>)}</Select>}
-            {home.loading ? <DashboardSkeleton className="mt-3 h-36"/> : home.error ? <SectionFailure message="Batch rank needs your student profile." retry={() => void loadHome()}/> : leaderboard.loading ? <DashboardSkeleton className="mt-3 h-36"/> : leaderboard.error ? <SectionFailure message={leaderboard.error} retry={() => void loadLeaderboard()}/> : ranks.length === 0 ? <EmptyState title="No quiz results yet this month"/> : <>
-              <div className="mt-3 grid grid-cols-3 gap-2">{podium.map(row => <article key={`${row.place}-${row.student_name}`} className={`rounded-2xl p-3 text-center ${row.is_me ? "bg-teal-50" : "bg-slate-50"}`}><div className="mx-auto grid h-9 w-9 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-700">{initials(row.student_name)}</div><p className="mt-2 truncate text-xs font-semibold text-slate-900">{shortName(row.student_name)}</p><p className="mt-1 text-xs text-slate-400">#{row.place}</p><p className="mt-1 tabular-nums text-sm font-semibold text-slate-900">{Number(row.avg_percent).toFixed(1)}%</p><p className="text-[10px] text-slate-400">{Number(row.quizzes_taken)}/{Number(row.quizzes_total)} quizzes</p></article>)}</div>
-              {ownRank ? <><p className="mt-4 text-sm font-semibold text-slate-900">You are #{Number(ownRank.place)} · {Number(ownRank.avg_percent).toFixed(1)}% · {Number(ownRank.quizzes_taken)}/{Number(ownRank.quizzes_total)} quizzes</p>{gapMessage() && <p className="mt-1 text-xs text-slate-500">{gapMessage()}</p>}</> : <p className="mt-4 text-sm text-slate-600">Take a quiz to join this month&apos;s board · <Link to="/student/quizzes" className="font-medium text-teal-700">View quizzes</Link></p>}
+          <Card className={cardClass}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h2 className="text-lg font-black text-slate-900">Batch rank this month</h2><p className="mt-0.5 text-sm font-semibold text-teal-600">{monthLabel}</p></div>
+              <span className="animate-pulse rounded-full border border-red-100 bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase text-red-600">Resets every month</span>
+            </div>
+            {batches.length > 1 && <div className="mt-4"><Select label="Batch" value={activeBatchId} onChange={event => setBatchId(event.target.value)}>{batches.map(batch => <option key={batch.batch_id} value={batch.batch_id}>{batch.name}</option>)}</Select></div>}
+            {home.loading ? <DashboardSkeleton className="mt-4 h-36"/> : home.error ? <SectionFailure message="Batch rank needs your student profile." retry={() => void loadHome()}/> : leaderboard.loading ? <DashboardSkeleton className="mt-4 h-36"/> : leaderboard.error ? <SectionFailure message={leaderboard.error} retry={() => void loadLeaderboard()}/> : ranks.length === 0 ? <EmptyState title="No quiz results yet this month"/> : <>
+              <div className="mt-5 flex items-end justify-center gap-2 rounded-3xl border border-slate-100 bg-slate-50/80 px-2 pb-5 pt-8 shadow-inner sm:gap-4 sm:px-5">
+                {podium.map(row => {
+                  const champion = row.place === 1;
+                  const silver = row.place === 2;
+                  const cardFinish = champion ? "border-yellow-200 bg-gradient-to-b from-yellow-50 via-amber-50 to-white shadow-lg shadow-yellow-200/60" : silver ? "border-slate-200 bg-gradient-to-b from-slate-100 to-white shadow-md shadow-slate-200/60" : "border-orange-200 bg-gradient-to-b from-orange-50 to-white shadow-md shadow-orange-200/50";
+                  const avatarRing = champion ? "ring-4 ring-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.4)]" : silver ? "ring-4 ring-slate-300" : "ring-4 ring-orange-300";
+                  const scoreColor = champion ? "from-yellow-600 to-amber-600" : silver ? "from-slate-500 to-slate-400" : "from-orange-600 to-amber-700";
+                  return <article key={`${row.place}-${row.student_name}`} style={{ order: champion ? 2 : silver ? 1 : 3 }} className={`relative z-0 flex min-w-0 flex-1 max-w-[125px] flex-col items-center rounded-2xl border px-2 py-3 text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${cardFinish} ${champion ? "z-10 -translate-y-4 scale-110" : ""} ${row.is_me ? "ring-2 ring-teal-400 ring-offset-2" : ""}`}>
+                    <div className="relative mb-2"><div className={`grid h-10 w-10 place-items-center rounded-full bg-white text-xs font-bold text-slate-700 sm:h-12 sm:w-12 ${avatarRing}`}>{initials(row.student_name)}</div>{champion && <Crown size={20} className="absolute -right-2 -top-3 text-yellow-500 drop-shadow-md" fill="currentColor"/>}</div>
+                    <p className="w-full truncate text-xs font-bold text-slate-900">{shortName(row.student_name)}</p>
+                    <p className={`mt-1 text-[10px] font-black uppercase tracking-wider ${champion ? "text-yellow-700" : silver ? "text-slate-500" : "text-orange-700"}`}>#{row.place}</p>
+                    <p className={`mt-1 bg-gradient-to-r ${scoreColor} bg-clip-text text-transparent ${champion ? "text-2xl font-black" : "text-lg font-extrabold"}`}>{Number(row.avg_percent).toFixed(1)}%</p>
+                    <span className="mt-2 rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">{Number(row.quizzes_taken)}/{Number(row.quizzes_total)} quizzes</span>
+                  </article>;
+                })}
+              </div>
+              {ownRank ? <><p className="mt-5 text-sm font-semibold text-slate-900">You are #{Number(ownRank.place)} · {Number(ownRank.avg_percent).toFixed(1)}% · {Number(ownRank.quizzes_taken)}/{Number(ownRank.quizzes_total)} quizzes</p>{gapMessage() && <p className="mt-1 text-xs text-slate-500">{gapMessage()}</p>}</> : <Link to="/student/quizzes" className="mt-6 flex items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 p-4 text-sm font-bold text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg"><span>Take a quiz to join this month&apos;s board</span><ChevronRight size={20} className="shrink-0"/></Link>}
             </>}
-            <Link to="/student/leaderboard" className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-teal-700">Full leaderboard <ChevronRight size={16}/></Link>
+            <Link to="/student/leaderboard" className="mx-auto mt-4 flex min-h-11 items-center justify-center gap-1 text-sm font-bold text-slate-500 transition-colors hover:text-teal-600">Full leaderboard <ChevronRight size={16}/></Link>
           </Card>
 
           <Card title="Latest notice" className={cardClass}>
