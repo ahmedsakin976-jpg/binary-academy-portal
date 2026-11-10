@@ -301,8 +301,24 @@ export default function StudentHome() {
               <div className="mt-5 flex items-start gap-3 rounded-2xl border border-blue-100/50 bg-blue-50/50 p-3.5"><Sparkles size={17} className="mt-0.5 shrink-0 text-blue-500"/><div><p className="text-sm font-medium text-blue-900">{focusTip}</p><p className="mt-1 text-[10px] font-semibold text-blue-600/70">Based on {Number(indexData.exam_count)} exams, {Number(indexData.quiz_taken)} quizzes and {Number(indexData.attendance_days)} class days</p></div></div>
             </>}</Card>
 
-          <Card title="Points and level" className={cardClass}>
-            {home.loading ? <DashboardSkeleton className="h-40"/> : home.error || !pointData ? <SectionFailure message={home.error || "Points data unavailable."} retry={() => void loadHome()}/> : <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-slate-900">Level {Number(level?.level)} · {level?.name}</p><p className="mt-1 text-sm text-slate-500">{Number(pointData.lifetime).toLocaleString()} points</p></div><div className="text-right"><p className="font-medium text-teal-700">+{Number(pointData.this_month).toLocaleString()} this month</p><p className="text-xs text-slate-400">{Number(pointData.last_month).toLocaleString()} last month</p></div></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{ width: `${Math.max(0, Math.min(100, Number(level?.progress_pct ?? 0)))}%` }}/></div><p className="mt-2 text-sm text-slate-500">{level?.points_to_next == null ? "Top level reached" : `${Number(level.points_to_next)} points to ${level.next_name}`}</p><button type="button" onClick={() => setRulesOpen(true)} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-teal-700"><Info size={16}/>How points work</button></>}</Card>
+          <Card className="relative isolate overflow-hidden !rounded-[2rem] !border !border-slate-700/50 !bg-gradient-to-br !from-slate-900 !to-slate-800 !p-6 !text-white !shadow-xl md:!p-7">
+            <Zap size={180} className="pointer-events-none absolute right-0 top-0 z-0 rotate-12 text-white/[0.035]" fill="currentColor"/>
+            <div className="relative z-10">
+            {home.loading ? <DashboardSkeleton className="h-40 !bg-white/10"/> : home.error || !pointData ? <SectionFailure message={home.error || "Points data unavailable."} retry={() => void loadHome()}/> : <>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-4">
+                  <div className="grid h-16 w-16 shrink-0 rotate-3 place-items-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 text-2xl font-black text-white shadow-lg shadow-teal-500/30">{Number(level?.level)}</div>
+                  <div className="min-w-0"><p className="text-sm font-bold uppercase tracking-widest text-teal-400">Level {Number(level?.level)}</p><h2 className="text-2xl font-black text-white">{level?.name}</h2><p className="mt-0.5 text-xs font-medium text-slate-400">{Number(pointData.lifetime).toLocaleString()} lifetime XP</p></div>
+                </div>
+                <div className="shrink-0 text-right"><p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-400"><TrendingUp size={14}/>+{Number(pointData.this_month).toLocaleString()}</p><p className="mt-1.5 text-[10px] font-medium text-slate-500">{Number(pointData.last_month).toLocaleString()} last month</p></div>
+              </div>
+              <div className="mt-6 flex justify-end text-sm font-bold text-slate-300">{level?.next_at == null ? `${Number(pointData.lifetime).toLocaleString()} XP` : `${Number(pointData.lifetime).toLocaleString()} / ${Number(level.next_at).toLocaleString()} XP`}</div>
+              <div className="mb-2 mt-2 h-4 w-full overflow-hidden rounded-full bg-slate-800 ring-1 ring-inset ring-white/10"><div className="h-full rounded-full bg-gradient-to-r from-teal-400 via-emerald-400 to-teal-400 shadow-[0_0_10px_rgba(52,211,153,0.5)]" style={{ width: `${Math.max(0, Math.min(100, Number(level?.progress_pct ?? 0)))}%` }}/></div>
+              <p className="text-xs font-medium text-slate-400">{level?.points_to_next == null ? "Top level reached" : `${Number(level.points_to_next)} points to ${level.next_name}`}</p>
+              <button type="button" onClick={() => setRulesOpen(true)} className="mt-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-300 transition-all hover:bg-white/10 sm:w-auto"><Info size={16}/>How points work</button>
+            </>}
+            </div>
+          </Card>
 
           <Card title="Achievements" className="!rounded-3xl !border-0 !bg-white !p-5 !shadow-lg !shadow-slate-900/5 md:!p-7">
             {home.loading ? <DashboardSkeleton className="h-72"/> : home.error ? <SectionFailure message="Achievements unavailable." retry={() => void loadHome()}/> : <>
