@@ -1,25 +1,39 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, TrendingUp, Activity, AlertTriangle, HelpCircle, CheckCircle2, Calendar, ChevronRight } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
-import { Badge, Button, Card, EmptyState, PageHeader, ResponsiveList, Select, Skeleton, StatCard } from "@/components/design-system";
+import { Badge, Button, Card, EmptyState, PageHeader, ResponsiveList, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
 type IndexRow = { s_id: string; s_code: string | null; s_name: string; batch_name: string; index_90d: number | null; band: string | null; trend: "up" | "down" | "steady" | "unknown"; change_30d: number | null; focus: string | null };
 type StudentListRow = IndexRow & { studentLink: ReactNode };
+
 const StudentIndexResponsiveList = ResponsiveList<StudentListRow>;
+
 type FollowUp = { id: string; student_id: string; note_type: string; body: string; follow_up_on: string; created_by: string; follow_up_done: boolean };
 type FollowUpRow = FollowUp & { student_name: string };
+
 const todayDhaka = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
 const focusLabel = (focus: string | null) => ({ exam: "Exam results", quiz: "Quiz results", attendance: "Attendance", consistency: "Consistency" }[focus ?? ""] ?? (focus ? focus.replace(/_/g, " ") : "No focus area"));
+
 const bandLabel = (band: string | null, index: number | null) => index == null || !band || band === "unknown" ? "Not enough data" : band === "strong" ? "Strong" : band === "on_track" ? "On track" : "Needs attention";
+
 const bandTone = (band: string | null, index: number | null) => { const label = bandLabel(band, index); return label === "Strong" ? "success" as const : label === "On track" ? "info" as const : label === "Needs attention" ? "warning" as const : "neutral" as const; };
+
 const csvCell = (value: unknown) => { let text = String(value ?? ""); if (/^[=+\-@]/.test(text)) text = `'${text}`; return `"${text.replace(/"/g, '""')}"`; };
+
 const formatChange = (change: number | null) => change == null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(1)} in 30 days`;
+
 const trendCell = (row: IndexRow) => {
   if (row.trend === "unknown") return "Not enough data";
   const Icon = row.trend === "down" ? ArrowDown : row.trend === "up" ? ArrowUp : ArrowRight;
-  return <span className="inline-flex items-center gap-1" aria-label={`${row.trend}, ${formatChange(row.change_30d)}`}><Icon size={16}/>{formatChange(row.change_30d)}</span>;
+  const colorClass = row.trend === "down" ? "text-red-500" : row.trend === "up" ? "text-teal-600" : "text-slate-500";
+  return (
+    <span className={`inline-flex items-center gap-1 font-medium ${colorClass}`} aria-label={`${row.trend}, ${formatChange(row.change_30d)}`}>
+      <Icon size={16} />{formatChange(row.change_30d)}
+    </span>
+  );
 };
 
 export default function StudentIndex() {
@@ -42,11 +56,13 @@ export default function StudentIndex() {
     if (rpcError) { setError("Could not load student index. Please try again."); setLoading(false); return; }
     setRows((data ?? []) as IndexRow[]); setLoading(false);
   }, [batchId]);
+
   const loadBatches = useCallback(async () => {
     const { data, error: batchError } = await supabase.from("batches").select("id, name").order("name");
     if (batchError) { setError("Could not load batches."); return; }
     setBatches((data ?? []) as { id: string; name: string }[]);
   }, []);
+
   const loadFollowUps = useCallback(async () => {
     setFollowUpsLoading(true); setFollowUpsError("");
     const { data, error: noteError } = await supabase.from("student_notes").select("id, student_id, note_type, body, follow_up_on, created_by, follow_up_done").not("follow_up_on", "is", null).eq("follow_up_done", false).order("follow_up_on");
@@ -59,16 +75,21 @@ export default function StudentIndex() {
     setFollowUps(notes.map(note => ({ ...note, student_name: names.get(note.student_id) ?? "Student" })));
     setFollowUpsLoading(false);
   }, []);
+
   useEffect(() => { if (profile?.role === "admin" || profile?.role === "teacher") { void loadIndex(); void loadBatches(); void loadFollowUps(); } }, [profile?.role, loadIndex, loadBatches, loadFollowUps]);
 
   const visibleRows = useMemo(() => {
     const filtered = rows.filter(row => bandFilter === "all" || (bandFilter === "no_data" ? bandLabel(row.band, row.index_90d) === "Not enough data" : row.band === bandFilter));
     return [...filtered].sort((a, b) => sort === "name" ? a.s_name.localeCompare(b.s_name) : sort === "drop" ? (a.change_30d ?? 0) - (b.change_30d ?? 0) : (a.index_90d ?? Number.POSITIVE_INFINITY) - (b.index_90d ?? Number.POSITIVE_INFINITY));
   }, [rows, bandFilter, sort]);
+
   const summary = useMemo(() => rows.reduce((counts, row) => { const label = bandLabel(row.band, row.index_90d); if (label === "Strong") counts.strong++; else if (label === "On track") counts.onTrack++; else if (label === "Needs attention") counts.needsAttention++; else counts.noData++; return counts; }, { strong: 0, onTrack: 0, needsAttention: 0, noData: 0 }), [rows]);
+
   const needsLook = useMemo(() => rows.filter(row => (row.trend === "down" && row.change_30d != null && row.change_30d <= -10) || row.band === "needs_attention").slice(0, 10), [rows]);
+
   const now = todayDhaka();
   const plusSeven = useMemo(() => { const date = new Date(`${now}T00:00:00+06:00`); date.setDate(date.getDate() + 7); return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(date); }, [now]);
+
   const grouped = useMemo(() => ({ overdue: followUps.filter(item => item.follow_up_on < now), today: followUps.filter(item => item.follow_up_on === now), upcoming: followUps.filter(item => item.follow_up_on > now && item.follow_up_on <= plusSeven) }), [followUps, now, plusSeven]);
 
   const completeFollowUp = async (item: FollowUpRow) => {
@@ -77,6 +98,7 @@ export default function StudentIndex() {
     if (updateError) setFollowUpsError("Could not mark this follow-up done."); else await loadFollowUps();
     setSavingNote(null);
   };
+
   const exportCsv = () => {
     const headings = ["Name", "Code", "Batch", "Index", "Band", "Trend change", "Focus"];
     const lines = [headings, ...visibleRows.map(row => [row.s_name, row.s_code, row.batch_name, row.index_90d == null ? "—" : row.index_90d.toFixed(1), bandLabel(row.band, row.index_90d), formatChange(row.change_30d), focusLabel(row.focus)])].map(line => line.map(csvCell).join(",")).join("\r\n");
@@ -84,30 +106,266 @@ export default function StudentIndex() {
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "student-index.csv"; anchor.click(); URL.revokeObjectURL(url);
   };
 
-  if (authLoading) return <main className="mx-auto max-w-6xl space-y-4 px-4 py-6"><Skeleton className="h-12"/><Skeleton className="h-48"/></main>;
-  if (!user || !profile) return <Navigate to="/" replace/>;
-  if (profile.role !== "admin" && profile.role !== "teacher") return <Navigate to={`/${profile.role}`} replace/>;
+  if (authLoading) return <main className="mx-auto max-w-6xl space-y-4 px-4 py-6"><Skeleton className="h-12" /><Skeleton className="h-48" /></main>;
+  if (!user || !profile) return <Navigate to="/" replace />;
+  if (profile.role !== "admin" && profile.role !== "teacher") return <Navigate to={`/${profile.role}`} replace />;
+
   const rolePath = profile.role === "admin" ? "/admin" : "/teacher";
   const reportLink = (studentId: string) => `${rolePath}/students/${studentId}${profile.role === "admin" ? "#performance" : ""}`;
-  const listRows: StudentListRow[] = visibleRows.map(row => ({ ...row, studentLink: <Link to={reportLink(row.s_id)} className="font-semibold text-[var(--accent-700)]">{row.s_name}</Link> }));
+
+  const listRows: StudentListRow[] = visibleRows.map(row => ({ ...row, studentLink: <Link to={reportLink(row.s_id)} className="font-semibold text-teal-600 hover:text-teal-700">{row.s_name}</Link> }));
+
   const count = Object.values(grouped).reduce((total, items) => total + items.length, 0);
-  const renderFollowUpGroup = (title: string, items: FollowUpRow[]) => <section key={title} className="space-y-2"><h3 className="text-sm font-semibold text-[var(--text-primary)]">{title} <span className="text-[var(--text-muted)]">({items.length})</span></h3>{items.length ? items.map(item => <article key={item.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--border)] p-3"><div className="min-w-0 flex-1"><Link to={reportLink(item.student_id)} className="font-medium text-[var(--accent-700)]">{item.student_name}</Link><p className="text-xs text-[var(--text-muted)]">{item.note_type.replace(/_/g, " ")} · {new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${item.follow_up_on}T00:00:00+06:00`))}</p><p className="mt-1 text-sm text-[var(--text-secondary)]">{item.body.length > 100 ? `${item.body.slice(0, 100)}…` : item.body}</p></div>{(profile.role === "admin" || item.created_by === user.id) && <Button variant="secondary" disabled={savingNote === item.id} onClick={() => void completeFollowUp(item)}>Done</Button>}</article>) : <p className="text-sm text-[var(--text-muted)]">None.</p>}</section>;
-  return <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 md:px-6 md:py-8">
-    <PageHeader title="Student Index" actions={<Button variant="secondary" onClick={exportCsv} disabled={!visibleRows.length}>Export CSV</Button>}/>
-    {error && <div role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-sm text-[var(--status-danger-text)]">{error}<Button variant="ghost" onClick={() => void loadIndex()}>Retry</Button></div>}
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4"><StatCard label="Strong" value={summary.strong}/><StatCard label="On track" value={summary.onTrack}/><StatCard label="Needs attention" value={summary.needsAttention}/><StatCard label="Not enough data" value={summary.noData}/></div>
-    <Card title="Needs a look">{loading ? <Skeleton className="h-24"/> : needsLook.length ? <div className="space-y-2">{needsLook.map(row => <Link key={row.s_id} to={reportLink(row.s_id)} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3"><span className="font-medium text-[var(--accent-700)]">{row.s_name}</span><span className="text-sm text-[var(--text-secondary)]">{focusLabel(row.focus)} · {row.change_30d == null ? bandLabel(row.band, row.index_90d) : formatChange(row.change_30d)}</span></Link>)}</div> : <EmptyState title="No students need a look right now."/>}</Card>
-    <Card title="Follow-ups">{followUpsError && <div role="alert" className="mb-3 text-sm text-[var(--status-danger-text)]">{followUpsError}<Button variant="ghost" onClick={() => void loadFollowUps()}>Retry</Button></div>}{followUpsLoading ? <div className="space-y-2"><Skeleton className="h-16"/><Skeleton className="h-16"/></div> : count ? <div className="space-y-4">{renderFollowUpGroup("Overdue", grouped.overdue)}{renderFollowUpGroup("Today", grouped.today)}{renderFollowUpGroup("Next 7 days", grouped.upcoming)}</div> : <EmptyState title="No follow-ups due" help="Upcoming reminders will appear here."/>}</Card>
-    <Card title="Students" action={<div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3"><Select aria-label="Filter by batch" value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">All batches</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select><Select aria-label="Filter by band" value={bandFilter} onChange={event => setBandFilter(event.target.value)}><option value="all">All bands</option><option value="strong">Strong</option><option value="on_track">On track</option><option value="needs_attention">Needs attention</option><option value="no_data">Not enough data</option></Select><Select aria-label="Sort students" value={sort} onChange={event => setSort(event.target.value)}><option value="lowest">Lowest index</option><option value="drop">Biggest drop</option><option value="name">Name</option></Select></div>}>
-      {loading ? <div className="space-y-2"><Skeleton className="h-16"/><Skeleton className="h-16"/><Skeleton className="h-16"/></div> : error ? <EmptyState title="Student index could not be loaded" help="Use Retry above to try again."/> : <StudentIndexResponsiveList rows={listRows} rowKey={row => row.s_id} primary="studentLink" empty="No students match this filter." columns={[
-        { key: "studentLink", label: "Student" },
-        { key: "s_code", label: "Code" },
-        { key: "batch_name", label: "Batch" },
-        { key: "index_90d", label: "Index", render: row => row.index_90d == null ? "—" : row.index_90d.toFixed(1) },
-        { key: "band", label: "Band", render: row => <Badge tone={bandTone(row.band, row.index_90d)}>{bandLabel(row.band, row.index_90d)}</Badge> },
-        { key: "trend", label: "Trend", render: trendCell },
-        { key: "focus", label: "Focus area", render: row => focusLabel(row.focus) },
-      ]}/>}
-    </Card>
-  </main>;
+
+  const renderFollowUpGroup = (title: string, items: FollowUpRow[]) => (
+    <section key={title} className="space-y-3">
+      <h3 className="text-[13px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
+        {title} <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px]">{items.length}</span>
+      </h3>
+      {items.length ? items.map(item => (
+        <article key={item.id} className="group flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:border-teal-200 hover:shadow-md">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 mb-1">
+              <Link to={reportLink(item.student_id)} className="font-medium text-slate-900 hover:text-teal-600 transition-colors">
+                {item.student_name}
+              </Link>
+              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                <Calendar size={12} />
+                {new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${item.follow_up_on}T00:00:00+06:00`))}
+              </span>
+            </div>
+            <p className="text-xs font-medium text-teal-700 mb-1">{item.note_type.replace(/_/g, " ")}</p>
+            <p className="text-sm text-slate-600 leading-relaxed">{item.body.length > 100 ? `${item.body.slice(0, 100)}…` : item.body}</p>
+          </div>
+          {(profile.role === "admin" || item.created_by === user.id) && (
+            <Button variant="outline" className="border-slate-200 text-slate-600 hover:bg-teal-50 hover:text-teal-700 hover:border-teal-200" disabled={savingNote === item.id} onClick={() => void completeFollowUp(item)}>
+              <CheckCircle2 size={16} className="mr-2" /> Done
+            </Button>
+          )}
+        </article>
+      )) : <p className="text-sm text-slate-400 italic">None pending in this period.</p>}
+    </section>
+  );
+
+  return (
+    <main className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+      
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Index</h1>
+          <p className="text-xs text-slate-500 mt-1">স্টুডেন্ট ইনডেক্স · Performance & Engagement</p>
+        </div>
+        <Button variant="outline" onClick={exportCsv} disabled={!visibleRows.length} className="border-slate-200 hover:bg-slate-50">
+          Export CSV
+        </Button>
+      </div>
+
+      {error && (
+        <div role="alert" className="flex items-center justify-between rounded-lg bg-red-50 p-4 text-sm text-red-700 border border-red-100">
+          <div className="flex items-center gap-2"><AlertTriangle size={16}/> {error}</div>
+          <Button variant="ghost" className="h-8 hover:bg-red-100 hover:text-red-800" onClick={() => void loadIndex()}>Retry</Button>
+        </div>
+      )}
+
+      {/* Upgraded 4-Column Stat Cards */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Card className="p-4 border-slate-200 hover:border-teal-200 transition-colors shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[13px] font-medium text-slate-600">Strong</p>
+              <p className="text-[10px] text-slate-400">খুব ভালো</p>
+            </div>
+            <div className="rounded-full p-2 bg-teal-50 text-teal-600">
+              <TrendingUp size={16} strokeWidth={2} />
+            </div>
+          </div>
+          <p className="mt-3 tabular-nums text-3xl font-bold leading-tight text-slate-900">
+            {summary.strong}
+          </p>
+        </Card>
+
+        <Card className="p-4 border-slate-200 hover:border-blue-200 transition-colors shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[13px] font-medium text-slate-600">On track</p>
+              <p className="text-[10px] text-slate-400">স্বাভাবিক</p>
+            </div>
+            <div className="rounded-full p-2 bg-blue-50 text-blue-600">
+              <Activity size={16} strokeWidth={2} />
+            </div>
+          </div>
+          <p className="mt-3 tabular-nums text-3xl font-bold leading-tight text-slate-900">
+            {summary.onTrack}
+          </p>
+        </Card>
+
+        <Card className="p-4 border-slate-200 hover:border-orange-200 transition-colors shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[13px] font-medium text-slate-600">Needs attention</p>
+              <p className="text-[10px] text-slate-400">মনোযোগ প্রয়োজন</p>
+            </div>
+            <div className="rounded-full p-2 bg-orange-50 text-orange-600">
+              <AlertTriangle size={16} strokeWidth={2} />
+            </div>
+          </div>
+          <p className="mt-3 tabular-nums text-3xl font-bold leading-tight text-orange-600">
+            {summary.needsAttention}
+          </p>
+        </Card>
+
+        <Card className="p-4 border-slate-200 hover:border-slate-300 transition-colors shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[13px] font-medium text-slate-600">Not enough data</p>
+              <p className="text-[10px] text-slate-400">তথ্য নেই</p>
+            </div>
+            <div className="rounded-full p-2 bg-slate-100 text-slate-500">
+              <HelpCircle size={16} strokeWidth={2} />
+            </div>
+          </div>
+          <p className="mt-3 tabular-nums text-3xl font-bold leading-tight text-slate-700">
+            {summary.noData}
+          </p>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+        {/* Needs A Look Section */}
+        <Card className="overflow-hidden border-slate-200 shadow-sm flex flex-col">
+          <div className="border-b border-slate-100 bg-orange-50/30 p-4">
+            <h2 className="text-[15px] font-semibold text-slate-800">Needs a look</h2>
+            <p className="text-[11px] text-slate-500">নজরে রাখা প্রয়োজন</p>
+          </div>
+          <div className="p-4 flex-1">
+            {loading ? <Skeleton className="h-24" /> : needsLook.length ? (
+              <div className="space-y-3">
+                {needsLook.map(row => (
+                  <Link key={row.s_id} to={reportLink(row.s_id)} className="group flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 transition-colors hover:border-orange-200 hover:bg-orange-50/50">
+                    <span className="font-medium text-slate-800 group-hover:text-orange-700 transition-colors">{row.s_name}</span>
+                    <div className="text-right">
+                      <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">{focusLabel(row.focus)}</p>
+                      <p className="text-sm font-semibold text-orange-600">{row.change_30d == null ? bandLabel(row.band, row.index_90d) : formatChange(row.change_30d)}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : <EmptyState title="All good" help="No students are flagging for attention right now." />}
+          </div>
+        </Card>
+
+        {/* Follow-ups Section */}
+        <Card className="overflow-hidden border-slate-200 shadow-sm flex flex-col">
+          <div className="border-b border-slate-100 bg-slate-50 p-4">
+            <h2 className="text-[15px] font-semibold text-slate-800">Action Items & Follow-ups</h2>
+            <p className="text-[11px] text-slate-500">ফলো-আপ</p>
+          </div>
+          <div className="p-4 flex-1">
+            {followUpsError && (
+              <div role="alert" className="mb-4 flex items-center justify-between rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                <span>{followUpsError}</span>
+                <Button variant="ghost" className="h-8" onClick={() => void loadFollowUps()}>Retry</Button>
+              </div>
+            )}
+            {followUpsLoading ? (
+              <div className="space-y-3"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
+            ) : count ? (
+              <div className="space-y-6">
+                {renderFollowUpGroup("Overdue", grouped.overdue)}
+                {renderFollowUpGroup("Today", grouped.today)}
+                {renderFollowUpGroup("Next 7 days", grouped.upcoming)}
+              </div>
+            ) : (
+              <div className="flex h-full items-center justify-center pt-8 pb-4">
+                <EmptyState title="Inbox Zero" help="No follow-ups or reminders pending." />
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {/* Main Student Table */}
+      <Card className="overflow-hidden border-slate-200 shadow-sm">
+        {/* Premium Header & Filter Bar */}
+        <div className="border-b border-slate-100 bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Student Directory</h2>
+            <p className="text-xs text-slate-500 mt-0.5">সকল শিক্ষার্থী</p>
+          </div>
+          
+          {/* Aesthetic Pill-Shaped Filter Container */}
+          <div className="flex flex-col sm:flex-row items-center gap-2 bg-slate-50/80 p-1.5 rounded-xl border border-slate-100 shadow-sm">
+            <Select 
+              aria-label="Filter by batch" 
+              value={batchId} 
+              onChange={event => setBatchId(event.target.value)} 
+              className="w-full sm:w-[150px] text-sm bg-white border-slate-200 focus:border-teal-500 focus:ring-teal-500 rounded-lg h-9"
+            >
+              <option value="">All batches</option>
+              {batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+            </Select>
+            
+            <div className="hidden sm:block w-px h-5 bg-slate-200 mx-1"></div>
+
+            <Select 
+              aria-label="Filter by band" 
+              value={bandFilter} 
+              onChange={event => setBandFilter(event.target.value)} 
+              className="w-full sm:w-[150px] text-sm bg-white border-slate-200 focus:border-teal-500 focus:ring-teal-500 rounded-lg h-9"
+            >
+              <option value="all">All bands</option>
+              <option value="strong">Strong</option>
+              <option value="on_track">On track</option>
+              <option value="needs_attention">Needs attention</option>
+              <option value="no_data">Not enough data</option>
+            </Select>
+            
+            <div className="hidden sm:block w-px h-5 bg-slate-200 mx-1"></div>
+
+            <Select 
+              aria-label="Sort students" 
+              value={sort} 
+              onChange={event => setSort(event.target.value)} 
+              className="w-full sm:w-[150px] text-sm bg-white border-slate-200 focus:border-teal-500 focus:ring-teal-500 rounded-lg h-9"
+            >
+              <option value="lowest">Lowest index</option>
+              <option value="drop">Biggest drop</option>
+              <option value="name">Name A-Z</option>
+            </Select>
+          </div>
+        </div>
+
+        {/* Directory List */}
+        <div className="p-0 bg-white">
+          {loading ? (
+            <div className="p-5 space-y-4">
+              <Skeleton className="h-12 w-full rounded-lg" />
+              <Skeleton className="h-12 w-full rounded-lg" />
+              <Skeleton className="h-12 w-full rounded-lg" />
+            </div>
+          ) : error ? (
+            <div className="p-8">
+              <EmptyState title="Data failed to load" help="Refresh or retry to view the directory." />
+            </div>
+          ) : (
+            <StudentIndexResponsiveList 
+              rows={listRows} 
+              rowKey={row => row.s_id} 
+              primary="studentLink" 
+              empty="No students match this filter." 
+              columns={[
+                { key: "studentLink", label: "Student" },
+                { key: "s_code", label: "Code" },
+                { key: "batch_name", label: "Batch" },
+                { key: "index_90d", label: "Index", render: row => <span className="font-semibold text-slate-700">{row.index_90d == null ? "—" : row.index_90d.toFixed(1)}</span> },
+                { key: "band", label: "Band", render: row => <Badge tone={bandTone(row.band, row.index_90d)}>{bandLabel(row.band, row.index_90d)}</Badge> },
+                { key: "trend", label: "Trend", render: trendCell },
+                { key: "focus", label: "Focus area", render: row => <span className="text-[13px] font-medium text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-100">{focusLabel(row.focus)}</span> },
+              ]}
+            />
+          )}
+        </div>
+      </Card>
+    </main>
+  );
 }
