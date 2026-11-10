@@ -182,6 +182,8 @@ export default function AdminDashboard() {
   const fetchOverview = useCallback(async () => {
     setLoading(true);
     setError("");
+    setOverview(null);
+    setToday(null);
     try {
       const [ovRes, todayRes] = await Promise.all([
         supabase.rpc("admin_dash_overview", { p_branch: branch, p_month: month }),
@@ -424,7 +426,8 @@ export default function AdminDashboard() {
         {error && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-[14px] text-[var(--status-danger-text)]">
             <span className="flex items-center gap-2">
-              <AlertCircle size={20} strokeWidth={1.75} />{error}
+              <AlertCircle size={20} strokeWidth={1.75} />
+              Dashboard data could not be loaded. {error}
             </span>
             <Button variant="ghost" onClick={() => void fetchOverview()}>
               Retry
@@ -443,7 +446,7 @@ export default function AdminDashboard() {
               role="tab"
               aria-selected={tab === t.value}
               onClick={() => {
-                setTab(t.value);
+                setTab(t.value as Tab);
                 window.location.hash = t.value;
               }}
               className={
@@ -464,9 +467,11 @@ export default function AdminDashboard() {
                   Collected this month
                 </p>
                 <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
-                  {formatMoney(collected)}
+                  {error ? "—" : formatMoney(collected)}
                 </p>
-                {collectedDelta === null ? (
+                {error ? (
+                  <p className="mt-2 text-[12px] text-[var(--text-muted)]">Data unavailable</p>
+                ) : collectedDelta === null ? (
                   <p className="mt-2 text-[12px] text-[var(--text-muted)]">First collections</p>
                 ) : (
                   <p className={`mt-2 text-[12px] font-medium ${collectedDelta >= 0 ? "text-[var(--status-success-text)]" : "text-[var(--text-muted)]"}`}>
@@ -485,10 +490,10 @@ export default function AdminDashboard() {
                   Total due
                 </p>
                 <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
-                  {formatMoney(totalDue)}
+                  {error ? "—" : formatMoney(totalDue)}
                 </p>
                 <p className="mt-2 text-[12px] text-[var(--text-muted)]">
-                  {studentsWithDue} of {activeStudents} students owe fees
+                  {error ? "Data unavailable" : `${studentsWithDue} of ${activeStudents} students owe fees`}
                 </p>
                 <Link to="/admin/dues" className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-700)]">
                   View all <ArrowRight size={16} strokeWidth={1.75} />
@@ -499,19 +504,19 @@ export default function AdminDashboard() {
                   Active students
                 </p>
                 <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
-                  {activeStudents.toLocaleString()}
+                  {error ? "—" : activeStudents.toLocaleString()}
                 </p>
                 <p className={`mt-2 text-[12px] font-medium ${newStudentsDelta >= 0 ? "text-[var(--status-success-text)]" : "text-[var(--text-muted)]"}`}>
-                  {newStudents} new this month{"{"}
-                    {newStudentsDelta >= 0 ? "+" : ""}{newStudentsDelta}
-                  {"}"}
+                  {error ? "Data unavailable" : `${newStudents} new this month (${newStudentsDelta >= 0 ? "+" : ""}${newStudentsDelta})`}
                 </p>
               </Card>
               <Card className="p-4">
                 <p className="text-[12px] font-medium text-[var(--text-secondary)]">
                   Attendance, last 7 days
                 </p>
-                {attendance7d === null ? (
+                {error ? (
+                  <p className="mt-1 text-[28px] font-semibold leading-tight text-[var(--text-muted)]">—</p>
+                ) : attendance7d === null ? (
                   <p className="mt-1 text-[28px] font-semibold leading-tight text-[var(--text-muted)]">
                     No attendance marked yet
                   </p>

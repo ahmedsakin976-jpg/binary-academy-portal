@@ -90,7 +90,7 @@ export default function AdminStudentDetail() {
   useEffect(() => { if (profile?.role === "admin" && tab === "login") void loadLogin(); }, [profile?.role, tab, loadLogin]);
 
   const tabs = [{ value: "overview", label: "Overview" }, { value: "enrollment", label: "Enrollment" }, { value: "attendance", label: "Attendance" }, { value: "fees", label: "Fees" }, { value: "performance", label: "Performance" }, { value: "notes", label: "Notes" }, { value: "goals", label: "Goals" }, { value: "report", label: "Report" }, { value: "login", label: "Login" }];
-  const changeTab = (value: string) => { window.location.hash = value; setTab(value); };
+  const changeTab = (value: string) => { window.location.hash = value; setTab(value as any); };
   const cells = useMemo(() => Array.from({ length: monthMondayOffset(month) + monthDayCount(month) }, (_, index) => index < monthMondayOffset(month) ? null : index - monthMondayOffset(month) + 1), [month]);
   const denominator = summary.total_days - summary.excused;
   const attendancePercent = denominator > 0 ? (summary.present + summary.late) / denominator * 100 : 0;
