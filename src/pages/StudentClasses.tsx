@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { BookOpen, CalendarDays, ChevronDown, Clock3, ExternalLink, PlayCircle } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronDown, Clock3, ExternalLink, PlayCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useStudentPortal } from "@/student/StudentPortal";
 import { Badge, Card, EmptyState, PageHeader, Skeleton, Tabs } from "@/components/design-system";
@@ -11,7 +11,8 @@ import { StudentClassPlayer } from "@/components/student/StudentClassPlayer";
 type Platform = "zoom" | "meet" | "youtube" | "other" | "offline";
 type Chapter = { id: string; name: string; sort_order: number };
 type Topic = { id: string; name: string; sort_order: number };
-type Session = { id: string; batch_id: string; chapter_id: string | null; topic_id: string | null; title: string; starts_at: string; duration_minutes: number; platform: Platform; join_url: string | null; recording_url: string | null; note: string | null; chapter: Chapter | Chapter[] | null; topic: Topic | Topic[] | null };
+type WatchProgress = { watched_seconds: number; is_completed: boolean };
+type Session = { id: string; batch_id: string; chapter_id: string | null; topic_id: string | null; title: string; starts_at: string; duration_minutes: number; platform: Platform; join_url: string | null; recording_url: string | null; note: string | null; chapter: Chapter | Chapter[] | null; topic: Topic | Topic[] | null; watch_progress: WatchProgress | WatchProgress[] | null };
 
 const one = <T,>(value: T | T[] | null): T | null => Array.isArray(value) ? value[0] ?? null : value;
 const durationLabel = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
@@ -36,7 +37,7 @@ export default function StudentClasses() {
     const load = async () => {
       setLoading(true); setError("");
       if (!batchIds.length) { setSessions([]); setLoading(false); return; }
-      const { data: rows, error: loadError } = await supabase.from("class_sessions").select("id, batch_id, chapter_id, topic_id, title, starts_at, duration_minutes, platform, join_url, recording_url, note, chapter:chapters(id, name, sort_order), topic:topics(id, name, sort_order)").in("batch_id", batchIds).order("starts_at", { ascending: true });
+      const { data: rows, error: loadError } = await supabase.from("class_sessions").select("id, batch_id, chapter_id, topic_id, title, starts_at, duration_minutes, platform, join_url, recording_url, note, chapter:chapters(id, name, sort_order), topic:topics(id, name, sort_order), watch_progress:class_watch_progress(watched_seconds, is_completed)").in("batch_id", batchIds).eq("watch_progress.student_id", user?.id ?? "").order("starts_at", { ascending: true });
       if (!active) return;
       if (loadError) setError(loadError.message);
       else setSessions((rows ?? []) as unknown as Session[]);
@@ -44,7 +45,7 @@ export default function StudentClasses() {
     };
     void load();
     return () => { active = false; };
-  }, [profile?.role, batchIds]);
+  }, [profile?.role, user?.id, batchIds]);
 
   const upcoming = sessions.filter(session => Date.parse(session.starts_at) >= now).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const past = sessions.filter(session => Date.parse(session.starts_at) < now).sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
@@ -85,8 +86,17 @@ export default function StudentClasses() {
             const batch = batchFor(session.batch_id);
             return <article key={session.id} className="group flex cursor-pointer flex-row gap-4 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition-all hover:border-teal-200 hover:shadow-md">
               <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-slate-800 to-teal-900">
-                <div className="absolute inset-0 flex items-center justify-center"><PlayCircle size={34} className="text-teal-100 drop-shadow-[0_0_10px_rgba(94,234,212,0.75)] transition-transform group-hover:scale-110"/></div>
-                <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{durationLabel(session.duration_minutes)}</span>
+                {(() => {
+                  const progress = one(session.watch_progress);
+                  const completed = !!progress?.is_completed;
+                  const percentage = Math.min(100, Math.max(0, (Number(progress?.watched_seconds ?? 0) / (session.duration_minutes * 60)) * 100));
+                  return <>
+                    <div className="absolute inset-0 flex items-center justify-center"><PlayCircle size={34} className="text-teal-100 drop-shadow-[0_0_10px_rgba(94,234,212,0.75)] transition-transform group-hover:scale-110"/></div>
+                    {completed && <><div className="absolute inset-0 bg-black/40"/><span className="absolute left-2 top-2 rounded-full bg-emerald-500 p-1 text-white shadow-md"><Check size={13}/></span></>}
+                    <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{durationLabel(session.duration_minutes)}</span>
+                    <div className="absolute bottom-0 left-0 h-1 w-full bg-slate-200/30"><div className={`h-full ${completed ? "bg-emerald-500" : "bg-teal-500"}`} style={{ width: `${percentage}%` }}/></div>
+                  </>;
+                })()}
               </div>
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 sm:flex-row sm:items-center"><div className="min-w-0"><h4 className="line-clamp-2 text-sm font-bold text-slate-900">{session.title}</h4><div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500"><span className="flex items-center gap-1"><CalendarDays size={13}/>{formatDhakaTimestamp(session.starts_at)}</span><span className="flex items-center gap-1"><Clock3 size={13}/>{session.duration_minutes} min</span>{batch?.batchName && <span>{batch.batchName}</span>}</div></div>
                 {session.recording_url && <button type="button" onClick={() => setWatching(session)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-100 sm:opacity-0 sm:group-hover:opacity-100"><PlayCircle size={16}/>Watch</button>}
