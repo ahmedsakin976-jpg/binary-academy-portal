@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { AlertCircle, ArrowRight, Calendar, ChevronDown, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, LogOut, Menu, Moon, Phone, RefreshCw, Sun, Users, WhatsApp, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Calendar, ChevronDown, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, LogOut, Menu, MessageSquare, Moon, Phone, RefreshCw, Sun, Users, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatCard } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
@@ -616,9 +616,9 @@ export default function AdminDashboard() {
                             rel="noopener noreferrer"
                             className="grid min-h-9 min-w-9 place-items-center rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--border-strong)]"
                             title="WhatsApp"
-                          >
-                            <WhatsApp size={16} strokeWidth={1.75} />
-                          </a>
+                                                      >
+                                                        <MessageSquare size={16} strokeWidth={1.75} />
+                                                      </a>
                         </div>
                       </Link>
                     ))}
