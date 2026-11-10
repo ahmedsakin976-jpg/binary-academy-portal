@@ -6,6 +6,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatCard } from 
 import { supabase } from "@/lib/supabase";
 import { ChartCard, DonutChart, HorizontalBars, Sparkline } from "@/components/charts";
 import { cn } from "@/lib/utils";
+import { AdminStudentAcademicTabs } from "@/pages/AdminStudentAcademicTabs";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Tab = "overview" | "finance" | "students" | "academics";
@@ -167,9 +168,7 @@ export default function AdminDashboard() {
   const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [attentionLoading, setAttentionLoading] = useState(false);
-  const [attentionCount, setAttentionCount] = useState<number | null>(null);
-  const [attentionError, setAttentionError] = useState(false);
+  const [attentionCount] = useState<number | null>(null);
   const [financeLoading, setFinanceLoading] = useState(false);
   const [financeError, setFinanceError] = useState("");
 
@@ -221,35 +220,6 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (profile?.role === "admin") void fetchToday();
   }, [profile?.role, fetchToday]);
-
-  const loadAttention = useCallback(async () => {
-    setAttentionLoading(true);
-    setAttentionError(false);
-    try {
-      const res = await supabase.rpc("staff_index_overview", { p_batch_id: null });
-      if (res.error) throw res.error;
-      const rows = res.data as {
-        band: string | null;
-        trend: string | null;
-        change_30d: number | null;
-      }[];
-      const count = rows.filter(
-        r => r.band === "needs_attention" || (r.trend === "down" && (r.change_30d ?? 0) <= -10)
-      ).length;
-      setAttentionCount(count);
-    } catch {
-      setAttentionError(true);
-    } finally {
-      setAttentionLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (profile?.role === "admin") {
-      const t = setTimeout(loadAttention, 100);
-      return () => clearTimeout(t);
-    }
-  }, [profile?.role, loadAttention]);
 
   const fetchFinance = useCallback(async () => {
     setFinanceLoading(true);
@@ -939,13 +909,8 @@ export default function AdminDashboard() {
           />
         )}
 
-        {tab !== "overview" && tab !== "finance" && (
-          <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
-            <EmptyState
-              title="Coming next"
-              help={`The ${tab} tab is under construction.`}
-            />
-          </div>
+        {(tab === "students" || tab === "academics") && (
+          <AdminStudentAcademicTabs active={tab} branch={branch} />
         )}
       </div>
     </>
