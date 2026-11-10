@@ -1,62 +1,826 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { AlertCircle, ArrowRight, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { AlertCircle, ArrowRight, Calendar, ChevronDown, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, LogOut, Menu, Moon, Phone, RefreshCw, Sun, Users, WhatsApp, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge, Button, Card, EmptyState, PageHeader, Skeleton, StatCard } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
+import { ChartCard, DonutChart, HorizontalBars, Sparkline } from "@/components/charts";
+import { cn } from "@/lib/utils";
 
-type MonthCollection = { month: string; total: number };
-type DashboardStats = { active_students: number; new_students_this_month: number; collected_this_month: number; total_due: number; students_with_due: number; pending_payments_count: number; pending_payments_amount: number; monthly_collection: MonthCollection[] };
-type DuePreview = { student_id: string; full_name: string; phone: string; course_name: string; batch_name: string; due: number };
-const emptyStats: DashboardStats = { active_students: 0, new_students_this_month: 0, collected_this_month: 0, total_due: 0, students_with_due: 0, pending_payments_count: 0, pending_payments_amount: 0, monthly_collection: [] };
+type Branch = "muktarpara" | "satpai" | "online";
+type Tab = "overview" | "finance" | "students" | "academics";
+
+type OverviewData = {
+  generated_at: string;
+  month: string;
+  branch: Branch | null;
+  attention: {
+    pending_payments: number;
+    pending_amount: number;
+    new_applications: number;
+    no_login: number;
+    password_not_changed: number;
+    unenrolled: number;
+    dues_30_plus: number;
+  };
+  stats: {
+    active_students: number;
+    new_students: number;
+    new_students_prev: number;
+    collected: number;
+    collected_prev: number;
+    total_due: number;
+    students_with_due: number;
+    payable_total: number;
+    paid_total: number;
+    collection_rate: number | null;
+    attendance_7d: number | null;
+    attendance_prev_7d: number | null;
+    attendance_records_7d: number | null;
+  };
+  monthly_collection: { month: string; label: string; total: number }[];
+  top_dues: {
+    student_id: string;
+    name: string;
+    phone: string;
+    guardian_phone: string;
+    course: string;
+    batch: string;
+    branch: string;
+    due: number;
+    overdue_amount: number;
+    days_since: number;
+  }[];
+  recent_activity: {
+    type: string;
+    who: string;
+    amount: number | null;
+    at: string;
+  }[];
+};
+
+type TodayData = {
+  date: string;
+  sessions_today: {
+    batch_id: string;
+    batch: string;
+    branch: string;
+    title: string;
+    starts_at: string;
+    platform: string;
+    attendance_marked: boolean;
+  }[];
+  open_quizzes: {
+    title: string;
+    batch: string;
+    closes_at: string;
+    taken: number;
+    eligible: number;
+  }[];
+  followups: { overdue: number; today: number; next7: number };
+};
+
+type AttentionChip = {
+  label: string;
+  count: number;
+  href: string;
+  tone: "amber" | "neutral";
+  icon: ReactNode;
+};
+
+const BRANCHES: { value: Branch | null; label: string }[] = [
+  { value: null, label: "All branches" },
+  { value: "muktarpara", label: "Muktarpara" },
+  { value: "satpai", label: "Satpai" },
+  { value: "online", label: "Online" },
+];
+
+const MONTHS: { value: string; label: string }[] = (() => {
+  const now = new Date();
+  const months: { value: string; label: string }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({
+      value: d.toISOString().slice(0, 7) + "-01",
+      label: d.toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+    });
+  }
+  return months;
+})();
+
+function formatMoney(value: number) {
+  return `৳ ${Number(value || 0).toLocaleString("en-US")}`;
+}
+function formatDateDhaka(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" });
+}
+function formatTimeDhaka(iso: string) {
+  return new Date(iso).toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+function relativeTime(iso: string) {
+  const d = new Date(iso).getTime();
+  const now = Date.now();
+  const diff = now - d;
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(diff / 3600000);
+  if (hours < 24) return `${hours} hour${hours > 1 ? "s" : ""} ago`;
+  const days = Math.floor(diff / 86400000);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+function greeting() {
+  const h = new Date()
+    .toLocaleString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false })
+    .split(":")[0];
+  const hour = Number(h);
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function AdminDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
-  const [stats, setStats] = useState<DashboardStats>(emptyStats);
-  const [topDues, setTopDues] = useState<DuePreview[]>([]);
+  const { pathname } = useLocation();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [branch, setBranch] = useState<Branch | null>(null);
+  const [month, setMonth] = useState<string | null>(null);
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [today, setToday] = useState<TodayData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attentionLoading, setAttentionLoading] = useState(false);
+  const [attentionCount, setAttentionCount] = useState<number | null>(null);
+  const [attentionError, setAttentionError] = useState(false);
 
-  const refresh = useCallback(async () => {
-    setLoading(true); setError("");
-    const [statsResult, dueResult] = await Promise.all([
-      supabase.rpc("admin_dashboard_stats"),
-      supabase.from("due_list").select("student_id, full_name, phone, course_name, batch_name, due").order("due", { ascending: false }).limit(5),
-    ]);
-    if (statsResult.error) { setError("Could not load dashboard statistics. Please refresh and try again."); setLoading(false); return; }
-    if (dueResult.error) { setError("Could not load the top dues list. Please refresh and try again."); setLoading(false); return; }
-    const rpcStats = (statsResult.data ?? {}) as Partial<DashboardStats>;
-    setStats({ ...emptyStats, ...rpcStats, monthly_collection: Array.isArray(rpcStats.monthly_collection) ? rpcStats.monthly_collection : [] });
-    setTopDues((dueResult.data ?? []) as DuePreview[]);
-    setLoading(false);
+  const tabFromHash = (): Tab => {
+    const hash = pathname.replace("#", "");
+    return ["finance", "students", "academics"].includes(hash)
+      ? hash as Tab
+      : "overview";
+  };
+  useEffect(() => {
+    setTab(tabFromHash());
+  }, [pathname]);
+
+  const fetchOverview = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [ovRes, todayRes] = await Promise.all([
+        supabase.rpc("admin_dash_overview", { p_branch: branch, p_month: month }),
+        supabase.rpc("staff_dash_today"),
+      ]);
+      if (ovRes.error) throw ovRes.error;
+      if (todayRes.error) throw todayRes.error;
+      setOverview(ovRes.data as OverviewData);
+      setToday(todayRes.data as TodayData);
+    } catch (err: any) {
+      setError(err?.message || "Could not load dashboard data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [branch, month]);
+
+  useEffect(() => {
+    if (profile?.role === "admin") void fetchOverview();
+  }, [profile?.role, branch, month, fetchOverview]);
+
+  const loadAttention = useCallback(async () => {
+    setAttentionLoading(true);
+    setAttentionError(false);
+    try {
+      const res = await supabase.rpc("staff_index_overview", { p_batch_id: null });
+      if (res.error) throw res.error;
+      const rows = res.data as {
+        band: string | null;
+        trend: string | null;
+        change_30d: number | null;
+      }[];
+      const count = rows.filter(
+        r => r.band === "needs_attention" || (r.trend === "down" && (r.change_30d ?? 0) <= -10)
+      ).length;
+      setAttentionCount(count);
+    } catch {
+      setAttentionError(true);
+    } finally {
+      setAttentionLoading(false);
+    }
   }, []);
-  useEffect(() => { if (profile?.role === "admin") void refresh(); }, [profile?.role, refresh]);
 
-  if (authLoading) return <><div className="mx-auto max-w-5xl space-y-6"><Skeleton className="h-12 w-48"/><div className="grid grid-cols-2 gap-4 md:grid-cols-3">{[0,1,2,3,4,5].map(item => <Skeleton key={item} className="h-28"/>)}</div><Skeleton className="h-72 w-full"/></div></>;
-  if (!user || !profile) return <Navigate to="/" replace/>;
-  if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
+  useEffect(() => {
+    if (profile?.role === "admin") {
+      const t = setTimeout(loadAttention, 100);
+      return () => clearTimeout(t);
+    }
+  }, [profile?.role, loadAttention]);
 
-  const statsCards = [
-    { label: "Active Students", value: stats.active_students.toLocaleString(), kind: "count", icon: Users, tint: "blue" },
-    { label: "New This Month", value: stats.new_students_this_month.toLocaleString(), kind: "count", icon: TrendingUp, tint: "violet" },
-    { label: "Collected This Month", value: formatMoney(stats.collected_this_month), kind: "money", icon: null, tint: "emerald" },
-    { label: "Total Due", value: formatMoney(stats.total_due), kind: "money", icon: null, tint: "rose" },
-    { label: "Students With Due", value: stats.students_with_due.toLocaleString(), kind: "count", icon: null, tint: "amber" },
-    { label: "Pending Payments", value: `${stats.pending_payments_count.toLocaleString()} pending`, kind: "pending", icon: null, tint: "blue" },
-  ] as const;
-  const chartMax = Math.max(1, ...stats.monthly_collection.map(item => Number(item.total)));
+  if (authLoading)
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Skeleton className="h-12 w-48" />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map(item => (
+            <Skeleton key={item} className="h-28" />
+          ))}
+        </div>
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
+  if (!user || !profile) return <Navigate to="/" replace />;
+  if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace />;
 
-  return <><div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8"><PageHeader title="Dashboard" subtitle="ড্যাশবোর্ড" actions={<Button variant="secondary" onClick={() => void refresh()} disabled={loading} loading={loading} className="min-h-10 px-3 py-2 text-[13px]"><RefreshCw size={20} strokeWidth={1.75}/>Refresh</Button>}/>
-    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-[14px] text-[var(--status-danger-text)]"><span className="flex items-center gap-2"><AlertCircle size={20} strokeWidth={1.75}/>{error}</span><Button variant="ghost" onClick={() => void refresh()}>Retry</Button></div>}
-    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">{statsCards.map(card => { const stat = <StatCard label={card.label} value={loading ? <Skeleton className="h-8 w-28"/> : card.value} helper={card.kind === "pending" && !loading ? formatMoney(stats.pending_payments_amount) : undefined}/>; return card.label === "Pending Payments" ? <Link key={card.label} to="/admin/payments?status=pending" className="rounded-xl focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]">{stat}</Link> : <div key={card.label}>{stat}</div>; })}
-    </section>
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_.8fr]">
-      <Card title="Monthly collection" action={<span className="text-[12px] text-[var(--text-secondary)]">Last 6 months · BDT</span>} className="min-w-0"><div className="mb-2 text-[12px] text-[var(--text-muted)]">Monthly totals</div>{loading ? <div className="space-y-3 pt-4">{[0,1,2,3].map(item => <Skeleton key={item} className="h-8 w-full"/>)}</div> : stats.monthly_collection.length === 0 ? <EmptyState title="No collection data available" help="Collection totals will appear here."/> : <div className="relative mt-2 h-56"><div aria-hidden="true" className="absolute inset-0 flex flex-col justify-between"><div className="border-t border-[var(--border)]"/><div className="border-t border-[var(--border)]"/><div className="border-t border-[var(--border)]"/><div className="border-t border-[var(--border)]"/></div><div className="relative z-10 flex h-full items-end gap-2 sm:gap-4">{stats.monthly_collection.map(item => { const amount = Number(item.total); const height = amount === 0 ? 3 : Math.max(8, amount / chartMax * 100); const label = monthLabel(item.month); return <div key={item.month} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2"><div className="flex h-44 w-full items-end"><div title={formatMoney(amount)} className="w-full rounded-t-md bg-[var(--accent-600)] transition-[height] duration-150" style={{ height: `${height}%` }}/></div><span className="max-w-full truncate text-[12px] text-[var(--text-secondary)]">{label}</span></div>; })}
-      </div></div>}</Card>
-      <Card title="Top dues" action={<Link to="/admin/dues" className="inline-flex min-h-10 items-center gap-1 text-[14px] font-medium text-[var(--accent-700)]">View all <ArrowRight size={20} strokeWidth={1.75}/></Link>} className="min-w-0">{loading ? <div className="space-y-3">{[0,1,2,3,4].map(item => <Skeleton key={item} className="h-14 w-full"/>)}</div> : topDues.length === 0 ? <EmptyState title="No dues to show" help="Everyone is paid up."/> : <div className="overflow-x-auto"><div className="divide-y divide-[var(--border)]">{topDues.map(row => <Link key={row.student_id} to={`/admin/students?student=${encodeURIComponent(row.student_id)}`} className="flex min-h-14 items-center justify-between gap-3 py-3 hover:bg-[var(--page-background)]"><div className="min-w-0"><p className="break-words text-[14px] font-medium text-[var(--text-primary)]">{row.full_name}</p><p className="mt-1 truncate text-[12px] text-[var(--text-secondary)]">{row.course_name} · {row.batch_name}</p></div><Badge tone="danger">{formatMoney(row.due)}</Badge></Link>)}</div></div>}</Card>
-    </div>
-  </div></>;
+  const data = overview;
+  const todayData = today;
+  const firstName = profile.full_name?.split(" ")[0] || "Admin";
+  const now = new Date();
+  const currentMonth = now.toISOString().slice(0, 7) + "-01";
+  const updatedAgo = data?.generated_at ? relativeTime(data.generated_at) : "just now";
+
+  const stats = data?.stats;
+  const monthly = data?.monthly_collection ?? [];
+  const topDues = data?.top_dues ?? [];
+  const recentActivity = data?.recent_activity ?? [];
+
+  const collected = stats?.collected ?? 0;
+  const collectedPrev = stats?.collected_prev ?? 0;
+  const collectedDelta =
+    collectedPrev === 0
+      ? null
+      : ((collected - collectedPrev) / collectedPrev) * 100;
+  const totalDue = stats?.total_due ?? 0;
+  const studentsWithDue = stats?.students_with_due ?? 0;
+  const activeStudents = stats?.active_students ?? 0;
+  const newStudents = stats?.new_students ?? 0;
+  const newStudentsPrev = stats?.new_students_prev ?? 0;
+  const newStudentsDelta = newStudents - newStudentsPrev;
+  const attendance7d = stats?.attendance_7d;
+  const attendancePrev7d = stats?.attendance_prev_7d;
+  const attendanceRecords = stats?.attendance_records_7d ?? 0;
+  const collectionRate = stats?.collection_rate;
+  const payableTotal = stats?.payable_total ?? 0;
+  const paidTotal = stats?.paid_total ?? 0;
+
+  // Build attention chips
+  const attentionChips: AttentionChip[] = [
+    {
+      label: "payments to approve",
+      count: attention?.pending_payments ?? 0,
+      href: "/admin/payments",
+      tone: "amber",
+      icon: <CreditCard size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "new applications",
+      count: attention?.new_applications ?? 0,
+      href: "/admin/inquiries",
+      tone: "neutral",
+      icon: <HelpCircle size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "dues older than 30 days",
+      count: attention?.dues_30_plus ?? 0,
+      href: "/admin/dues",
+      tone: "amber",
+      icon: <Calendar size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "students without a login",
+      count: attention?.no_login ?? 0,
+      href: "/admin/students",
+      tone: "neutral",
+      icon: <Users size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "have not changed their password",
+      count: attention?.password_not_changed ?? 0,
+      href: "/admin/students",
+      tone: "neutral",
+      icon: <X size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "not enrolled in a batch",
+      count: attention?.unenrolled ?? 0,
+      href: "/admin/students",
+      tone: "neutral",
+      icon: <GraduationCap size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "follow-ups due",
+      count: attentionCount ?? 0,
+      href: "/admin/student-index",
+      tone: "amber",
+      icon: <LayoutList size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "quiz closing within 24 hours",
+      count:
+        todayData?.open_quizzes.filter(
+          q =>
+            new Date(q.closes_at).getTime() - now.getTime() <= 86400000
+        ).length ?? 0,
+      href: "/admin/quizzes",
+      tone: "amber",
+      icon: <Clock size={16} strokeWidth={1.5} />,
+    },
+    {
+      label: "classes today without attendance",
+      count:
+        todayData?.sessions_today.filter(s => !s.attendance_marked).length ?? 0,
+      href: "/admin/attendance",
+      tone: "amber",
+      icon: <Calendar size={16} strokeWidth={1.5} />,
+    },
+  ].filter(c => c.count > 0);
+
+  const visibleChips = attentionChips.slice(0, 8);
+
+  const tabs = [
+    { value: "overview", label: "Overview" },
+    { value: "finance", label: "Finance" },
+    { value: "students", label: "Students" },
+    { value: "academics", label: "Academics" },
+  ];
+
+  return (
+    <>
+      <div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+        <header className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 className="text-[20px] font-semibold leading-tight text-[var(--text-primary)]">
+              {greeting()}, {firstName}
+            </h1>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              {formatDateDhaka(now.toISOString())} · Updated {updatedAgo}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => void fetchOverview()}
+              className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"
+              title="Refresh"
+            >
+              <RefreshCw size={18} strokeWidth={1.75} />
+            </button>
+            <select
+              value={branch ?? ""}
+              onChange={(e) => setBranch(e.target.value as Branch | null)}
+              className="form-input text-[13px]"
+            >
+              {BRANCHES.map(b => (
+                <option key={String(b.value)} value={b.value ?? ""}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={month ?? ""}
+              onChange={(e) => setMonth(e.target.value || null)}
+              className="form-input text-[13px]"
+            >
+              {MONTHS.map(m => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </header>
+
+        {error && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-[14px] text-[var(--status-danger-text)]">
+            <span className="flex items-center gap-2">
+              <AlertCircle size={20} strokeWidth={1.75} />{error}
+            </span>
+            <Button variant="ghost" onClick={() => void fetchOverview()}>
+              Retry
+            </Button>
+          </div>
+        )}
+
+        <nav
+          className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide"
+          role="tablist"
+        >
+          {tabs.map(t => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.value}
+              onClick={() => {
+                setTab(t.value);
+                window.location.hash = t.value;
+              }}
+              className={
+                `${tab === t.value
+                  ? "min-h-10 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-[var(--accent-50)] text-[var(--accent-700)]"
+                  : "min-h-10 px-3 py-1.5 rounded-lg text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"}`}
+              >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+
+        {tab === "overview" && (
+          <>
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="p-4">
+                <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+                  Collected this month
+                </p>
+                <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+                  {formatMoney(collected)}
+                </p>
+                {collectedDelta === null ? (
+                  <p className="mt-2 text-[12px] text-[var(--text-muted)]">First collections</p>
+                ) : (
+                  <p className={`mt-2 text-[12px] font-medium ${collectedDelta >= 0 ? "text-[var(--status-success-text)]" : "text-[var(--text-muted)]"}`}>
+                    {collectedDelta >= 0 ? "+" : ""}{collectedDelta.toFixed(0)}% vs last month
+                  </p>
+                )}
+                <div className="mt-3 h-8 w-full">
+                  <Sparkline
+                    data={monthly.map(m => ({ value: m.total, label: m.label }))}
+                    height={32}
+                  />
+                </div>
+              </Card>
+              <Card className="p-4">
+                <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+                  Total due
+                </p>
+                <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+                  {formatMoney(totalDue)}
+                </p>
+                <p className="mt-2 text-[12px] text-[var(--text-muted)]">
+                  {studentsWithDue} of {activeStudents} students owe fees
+                </p>
+                <Link to="/admin/dues" className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-700)]">
+                  View all <ArrowRight size={16} strokeWidth={1.75} />
+                </Link>
+              </Card>
+              <Card className="p-4">
+                <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+                  Active students
+                </p>
+                <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+                  {activeStudents.toLocaleString()}
+                </p>
+                <p className={`mt-2 text-[12px] font-medium ${newStudentsDelta >= 0 ? "text-[var(--status-success-text)]" : "text-[var(--text-muted)]"}`}>
+                  {newStudents} new this month{"{"}
+                    {newStudentsDelta >= 0 ? "+" : ""}{newStudentsDelta}
+                  {"}"}
+                </p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-[12px] font-medium text-[var(--text-secondary)]">
+                  Attendance, last 7 days
+                </p>
+                {attendance7d === null ? (
+                  <p className="mt-1 text-[28px] font-semibold leading-tight text-[var(--text-muted)]">
+                    No attendance marked yet
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-1 tabular-nums text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+                      {attendance7d}%
+                    </p>
+                    <p className="mt-2 text-[12px] text-[var(--text-muted)]">
+                      {attendanceRecords} records{" "}
+                      {attendancePrev7d === null
+                        ? ""
+                        : (attendance7d - attendancePrev7d).toFixed(0)} pts vs prev 7 days
+                    </p>
+                  </>
+                )}
+              </Card>
+            </section>
+
+            <section className="grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
+              <ChartCard
+                title="Collection, last 6 months"
+                headline={
+                  collectedDelta === null
+                    ? "No collections recorded yet this month"
+                    : collectedDelta >= 0
+                    ? `Collection is up ${collectedDelta.toFixed(0)}% on last month`
+                    : `Collection is down ${Math.abs(collectedDelta).toFixed(0)}% on last month`
+                }
+              >
+                <div className="relative h-[240px] w-full">
+                  <HorizontalBars
+                    data={monthly.map((m, i) => ({
+                      label: m.label,
+                      value: m.total,
+                      color: i === monthly.length - 1 ? "var(--accent-700)" : "var(--accent-300)",
+                    }))}
+                    height={240}
+                  />
+                </div>
+              </ChartCard>
+
+              <Card className="p-4">
+                <h2 className="text-[14px] font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                  Fees collected
+                </h2>
+                {collectionRate === null ? (
+                  <EmptyState
+                    title="No active fees yet"
+                    help="There are no payable fees to show a collection rate."
+                  />
+                ) : (
+                  <div className="mt-4 flex flex-col items-center justify-center gap-2">
+                    <DonutChart
+                      data={[
+                        { name: "Paid", value: paidTotal, color: "var(--accent-600)" },
+                        {
+                          name: "Remaining",
+                          value: Math.max(0, payableTotal - paidTotal),
+                          color: "var(--border-strong)",
+                        },
+                      ]}
+                      centreLabel={collectionRate.toFixed(0) + "%"}
+                      centreSublabel={
+                                              `${formatMoney(paidTotal)} paid of ${formatMoney(payableTotal)}`
+                                            }
+                                          />
+                  </div>
+                )}
+              </Card>
+            </section>
+
+            <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+              <ChartCard
+                title="Top dues"
+                action={
+                  <Link
+                    to="/admin/dues"
+                    className="inline-flex min-h-9 items-center gap-1 text-[12px] font-medium text-[var(--accent-700)]"
+                  >
+                    View all <ArrowRight size={16} strokeWidth={1.75} />
+                  </Link>
+                }
+              >
+                {topDues.length === 0 ? (
+                  <EmptyState title="No dues to show" help="Everyone is paid up." />
+                ) : (
+                  <div className="divide-y divide-[var(--border)]">
+                    {topDues.map(row => (
+                      <Link
+                        key={row.student_id}
+                        to={`/admin/students?student=${encodeURIComponent(row.student_id)}`}
+                        className="flex min-h-14 items-center justify-between gap-3 py-3 hover:bg-[var(--page-background)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[14px] font-medium text-[var(--text-primary)]">
+                            {row.name}
+                          </p>
+                          <p className="mt-1 truncate text-[12px] text-[var(--text-secondary)]">
+                            {row.course} · {row.batch}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            tone={
+                              row.days_since >= 60
+                                ? "danger"
+                                : row.days_since >= 30
+                                ? "warning"
+                                : "neutral"
+                            }
+                          >
+                            {formatMoney(row.due)}
+                          </Badge>
+                          <span className={`text-[11px] font-medium ${row.days_since >= 60 ? "text-[var(--status-danger-text)]" : row.days_since >= 30 ? "text-[var(--status-warning-text)]" : "text-[var(--text-muted)]"}`}>
+                            {row.days_since} days
+                          </span>
+                          <a
+                            href={`tel:${row.guardian_phone || row.phone}`}
+                            className="grid min-h-9 min-w-9 place-items-center rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--border-strong)]"
+                            title="Call"
+                          >
+                            <Phone size={16} strokeWidth={1.75} />
+                          </a>
+                          <a
+                            href={
+                              `https://wa.me/88${(row.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(
+                                `Assalamu alaikum. This is a reminder from Binary Academy. ${row.name}'s fee due is ৳${row.due.toLocaleString()} for ${row.course}. Please pay via bKash/Nagad and submit the TrxID in the portal. Thank you.`
+                              )}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="grid min-h-9 min-w-9 place-items-center rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--border-strong)]"
+                            title="WhatsApp"
+                          >
+                            <WhatsApp size={16} strokeWidth={1.75} />
+                          </a>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </ChartCard>
+
+              <Card className="p-4">
+                <h2 className="text-[14px] font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                  Today
+                </h2>
+                <div className="mt-4 space-y-3">
+                  {todayData?.sessions_today.length ? (
+                    todayData.sessions_today.map(s => (
+                      <div
+                        key={s.batch_id}
+                        className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                            {s.batch}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {formatTimeDhaka(s.starts_at)} · {s.platform}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${s.attendance_marked ? "bg-[var(--status-success-bg)] text-[var(--status-success-text)]" : "bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]"}`}
+                          >
+                            {s.attendance_marked ? "Attendance marked" : "Attendance not marked"}
+                          </span>
+                          {!s.attendance_marked && (
+                            <Link
+                              to="/admin/attendance"
+                              className="min-h-9 rounded-lg px-2 text-[11px] font-medium text-[var(--accent-700)] hover:bg-[var(--accent-50)]"
+                            >
+                              Mark attendance
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-[13px] text-[var(--text-muted)]">
+                      No classes scheduled today.
+                    </p>
+                  )}
+
+                  {todayData?.open_quizzes.length ? (
+                    <div className="mt-3 border-t border-[var(--border)] pt-3">
+                      <p className="text-[12px] font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                        Open quizzes
+                      </p>
+                      <div className="mt-2 space-y-2">
+                        {todayData.open_quizzes.map(q => (
+                          <div
+                            key={q.title}
+                            className="flex items-center justify-between gap-2 p-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[12px] font-medium text-[var(--text-primary)]">
+                                {q.title}
+                              </p>
+                              <p className="text-[10px] text-[var(--text-muted)]">
+                                {q.batch} · {q.taken} of {q.eligible} taken
+                              </p>
+                            </div>
+                            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                              {new Date(q.closes_at).toLocaleTimeString(
+                                "en-GB",
+                                { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" }
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </Card>
+            </section>
+
+            <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+              <ChartCard
+                title="Recent activity"
+                headline="Recent activity is shown for all branches."
+              >
+                <div className="divide-y divide-[var(--border)]">
+                  {recentActivity.length === 0 ? (
+                    <EmptyState title="No recent activity" help="Activity will appear here." />
+                  ) : (
+                    recentActivity.slice(0, 5).map(item => (
+                      <div
+                        key={`${item.type}-${item.at}`}
+                        className="flex items-start gap-3 py-3"
+                      >
+                        <div className="mt-1.5 rounded-full p-1 bg-[var(--surface-subtle)]">
+                          {item.type === "payment_approved" && (
+                            <AlertCircle size={14} strokeWidth={1.75} />
+                          )}
+                          {item.type === "payment_pending" && (
+                            <Clock size={14} strokeWidth={1.75} />
+                          )}
+                          {item.type === "inquiry" && (
+                            <HelpCircle size={14} strokeWidth={1.75} />
+                          )}
+                          {item.type === "student_added" && (
+                            <Users size={14} strokeWidth={1.75} />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] text-[var(--text-primary)]">
+                            {item.type === "payment_approved" && `Payment of ${formatMoney(item.amount ?? 0)} approved for ${item.who}`}
+                            {item.type === "payment_pending" && `Payment of ${formatMoney(item.amount ?? 0)} submitted by ${item.who}`}
+                            {item.type === "inquiry" && `New application from ${item.who}`}
+                            {item.type === "student_added" && `Student added: ${item.who}`}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            {relativeTime(item.at)}
+                          </p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </ChartCard>
+
+              <Card className="p-4">
+                <h2 className="text-[14px] font-medium text-[var(--text-secondary)] uppercase tracking-wider">
+                  Quick actions
+                </h2>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <Link
+                    to="/admin/students"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Users size={20} strokeWidth={1.75} />
+                    <span className="text-[12px] font-medium">Add student</span>
+                  </Link>
+                  <Link
+                    to="/admin/payments"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center hover:bg-[var(--surface-subtle)]"
+                  >
+                    <CreditCard size={20} strokeWidth={1.75} />
+                    <span className="text-[12px] font-medium">Record payment</span>
+                  </Link>
+                  <Link
+                    to="/admin/quizzes"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center hover:bg-[var(--surface-subtle)]"
+                  >
+                    <GraduationCap size={20} strokeWidth={1.75} />
+                    <span className="text-[12px] font-medium">Create quiz</span>
+                  </Link>
+                  <Link
+                    to="/admin/attendance"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Calendar size={20} strokeWidth={1.75} />
+                    <span className="text-[12px] font-medium">Mark attendance</span>
+                  </Link>
+                </div>
+              </Card>
+            </section>
+
+            <section className="mt-6">
+              <h2 className="text-[14px] font-medium text-[var(--text-secondary)] uppercase tracking-wider mb-3">
+                Needs your attention
+              </h2>
+              {visibleChips.length === 0 ? (
+                <p className="text-[13px] text-[var(--text-muted)]">
+                  All clear. Nothing needs your attention.
+                </p>
+              ) : (
+                <div
+                  className="flex flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto sm:pb-2 scrollbar-hide"
+                >
+                  {visibleChips.map(chip => (
+                    <Link
+                      key={chip.label}
+                      to={chip.href}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[12px] font-medium whitespace-nowrap hover:bg-[var(--surface-subtle)]"
+                    >
+                      <chip.icon className={`text-[var(--text-secondary)] ${chip.tone === "amber" ? "text-[var(--status-warning-text)]" : ""}`} />
+                      <span className="tabular-nums">{chip.count}</span> {chip.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {tab !== "overview" && (
+          <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
+            <EmptyState
+              title="Coming next"
+              help={`The ${tab} tab is under construction.`}
+            />
+          </div>
+        )}
+      </div>
+    </>
+  );
 }
-
-function formatMoney(value: number) { return `৳ ${Number(value || 0).toLocaleString("en-US")}`; }
-function monthLabel(value: string) { const [year, month] = value.split("-").map(Number); return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }); }
