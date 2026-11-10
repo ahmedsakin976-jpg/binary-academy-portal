@@ -17,7 +17,6 @@ type OverviewData = {
   attention: {
     pending_payments: number;
     pending_amount: number;
-    new_applications: number;
     no_login: number;
     password_not_changed: number;
     unenrolled: number;
@@ -183,26 +182,13 @@ export default function AdminDashboard() {
     setLoading(true);
     setError("");
     setOverview(null);
-    setToday(null);
     try {
-      const [ovRes, todayRes] = await Promise.all([
-        supabase.rpc("admin_dash_overview", {
-          p_branch: branch ?? null,
-          p_month: month,
-        }),
-        supabase.rpc("staff_dash_today"),
-      ]);
-      if (ovRes.error) {
-        console.error("admin_dash_overview failed:", ovRes.error);
-        throw ovRes.error;
-      }
+      const ovRes = await supabase.rpc("admin_dash_overview", {
+        p_branch: branch ?? null,
+        p_month: month,
+      });
+      if (ovRes.error) throw ovRes.error;
       setOverview(ovRes.data as OverviewData);
-      if (todayRes.error) {
-        console.error("staff_dash_today failed:", todayRes.error);
-        setToday(null);
-      } else {
-        setToday(todayRes.data as TodayData);
-      }
     } catch (err: any) {
       console.error("Could not load admin dashboard overview:", err);
       setError(err?.message || "Could not load dashboard data.");
@@ -214,6 +200,21 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (profile?.role === "admin") void fetchOverview();
   }, [profile?.role, branch, month, fetchOverview]);
+
+  const fetchToday = useCallback(async () => {
+    try {
+      const { data, error: todayError } = await supabase.rpc("staff_dash_today");
+      if (todayError) throw todayError;
+      setToday(data as TodayData);
+    } catch (todayError) {
+      console.error("Could not load today's dashboard data:", todayError);
+      setToday(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (profile?.role === "admin") void fetchToday();
+  }, [profile?.role, fetchToday]);
 
   const loadAttention = useCallback(async () => {
     setAttentionLoading(true);
@@ -328,13 +329,6 @@ export default function AdminDashboard() {
         href: "/admin/payments",
         tone: "amber" as const,
         icon: <CreditCard size={16} strokeWidth={1.5} />,
-      },
-      {
-        label: "new applications",
-        count: Number(attention?.new_applications ?? 0),
-        href: "/admin/inquiries",
-        tone: "neutral" as const,
-        icon: <HelpCircle size={16} strokeWidth={1.5} />,
       },
       {
         label: "dues older than 30 days",
