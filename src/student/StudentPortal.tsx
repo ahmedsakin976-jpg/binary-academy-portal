@@ -65,7 +65,7 @@ export default function StudentPortalLayout() {
 
   useEffect(() => {
     if (authLoading || profile?.role !== "student") return;
-    if (location.pathname === "/student") {
+    if (location.pathname === "/student" || location.pathname === "/student/achievements") {
       setLoading(false);
       setError("");
       return;

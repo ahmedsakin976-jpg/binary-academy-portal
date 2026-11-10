@@ -31,6 +31,7 @@ import StaffExams from "@/pages/StaffExams";
 import StudentResults from "@/pages/StudentResults";
 import StudentQuizzes from "@/pages/StudentQuizzes";
 import StudentLeaderboard from "@/pages/StudentLeaderboard";
+import StudentAchievements from "@/pages/StudentAchievements";
 import StudentQuizPlay from "@/pages/StudentQuizPlay";
 import StudentQuizResult from "@/pages/StudentQuizResult";
 import StaffQuizzes from "@/pages/StaffQuizzes";
@@ -111,6 +112,7 @@ const App = () => (
               <Route path="results" element={<StudentResults />} />
               <Route path="quizzes" element={<StudentQuizzes />} />
               <Route path="leaderboard" element={<StudentLeaderboard />} />
+              <Route path="achievements" element={<StudentAchievements />} />
               <Route path="quizzes/play/:attemptId" element={<StudentQuizPlay />} />
               <Route path="quizzes/result/:quizId" element={<StudentQuizResult />} />
             </Route>

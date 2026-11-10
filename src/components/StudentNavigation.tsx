@@ -12,6 +12,7 @@ const links = [
   { to: "/student/classes", label: "Classes", icon: Video },
   { to: "/student/quizzes", label: "Quizzes", icon: ClipboardList },
   { to: "/student/leaderboard", label: "Leaderboard", icon: Trophy },
+  { to: "/student/achievements", label: "Achievements", icon: Trophy },
   { to: "/student/materials", label: "Materials", icon: FolderOpen },
   { to: "/student/results", label: "Results", icon: Award },
 ];

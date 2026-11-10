@@ -6,6 +6,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Badge, Button, Card, EmptyState, Modal, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 import { todayInDhaka } from "@/lib/dhakaDate";
+import PointsGuide from "@/components/student/PointsGuide";
 
 type Batch = { batch_id: string; name: string; branch: string; course: string; class_time: string; enrolled_on: string };
 type NextItem =
@@ -42,7 +43,6 @@ type RankRow = { place: number; student_name: string; avg_percent: number; quizz
 type Notice = { id: string; title: string; body: string; is_pinned: boolean; created_at: string };
 type SectionState<T> = { data: T | null; loading: boolean; error: string };
 
-const levels = [["Starter", 0], ["Explorer", 100], ["Learner", 250], ["Achiever", 500], ["Scholar", 850], ["Expert", 1300], ["Master", 1900], ["Legend", 2600]] as const;
 const branchNames: Record<string, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
 const focusTips: Record<string, string> = {
   exam: "Sitting your next exam will help lift your index.",
@@ -273,7 +273,7 @@ export default function StudentHome() {
     </div>
 
     <Modal open={rulesOpen} onOpenChange={setRulesOpen} title="How points work" description="Points are recorded by the learning activity system.">
-      <div className="space-y-4 py-2 text-sm text-[var(--text-secondary)]"><section><h3 className="font-semibold text-[var(--text-primary)]">Earning points</h3><ul className="mt-2 space-y-2"><li>Quiz: 10 for taking it, up to 20 for your score, 10 for a perfect score (counted after the quiz closes).</li><li>Exam: 10 for sitting it, up to 30 for your score.</li><li>Attendance: present 2, late 1.</li><li>Perfect week: 5 for a finished week with at least 2 class days and no absence.</li></ul></section><section><h3 className="font-semibold text-[var(--text-primary)]">Levels</h3><ol className="mt-2 grid grid-cols-2 gap-2">{levels.map(([name, threshold]) => <li key={name} className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2">{name} · {threshold.toLocaleString()} points</li>)}</ol></section></div>
+      <PointsGuide currentLevel={level?.level} />
     </Modal>
   </main>;
 }
