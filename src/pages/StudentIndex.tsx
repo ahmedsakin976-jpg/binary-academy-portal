@@ -335,34 +335,98 @@ export default function StudentIndex() {
           </div>
         </div>
 
-        {/* Directory List */}
-        <div className="p-0 bg-white">
+       {/* Directory List (Color-Coded Card Grid Layout) */}
+        <div className="p-4 sm:p-5 bg-slate-50/50">
           {loading ? (
-            <div className="p-5 space-y-4">
-              <Skeleton className="h-12 w-full rounded-lg" />
-              <Skeleton className="h-12 w-full rounded-lg" />
-              <Skeleton className="h-12 w-full rounded-lg" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <Skeleton className="h-48 w-full rounded-2xl" />
+              <Skeleton className="h-48 w-full rounded-2xl" />
+              <Skeleton className="h-48 w-full rounded-2xl" />
             </div>
           ) : error ? (
             <div className="p-8">
               <EmptyState title="Data failed to load" help="Refresh or retry to view the directory." />
             </div>
+          ) : listRows.length === 0 ? (
+            <div className="p-8">
+              <EmptyState title="No students found" help="Try adjusting your filters." />
+            </div>
           ) : (
-            <StudentIndexResponsiveList 
-              rows={listRows} 
-              rowKey={row => row.s_id} 
-              primary="studentLink" 
-              empty="No students match this filter." 
-              columns={[
-                { key: "studentLink", label: "Student" },
-                { key: "s_code", label: "Code" },
-                { key: "batch_name", label: "Batch" },
-                { key: "index_90d", label: "Index", render: row => <span className="font-semibold text-slate-700">{row.index_90d == null ? "—" : row.index_90d.toFixed(1)}</span> },
-                { key: "band", label: "Band", render: row => <Badge tone={bandTone(row.band, row.index_90d)}>{bandLabel(row.band, row.index_90d)}</Badge> },
-                { key: "trend", label: "Trend", render: trendCell },
-                { key: "focus", label: "Focus area", render: row => <span className="text-[13px] font-medium text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-100">{focusLabel(row.focus)}</span> },
-              ]}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {listRows.map(row => {
+                // Determine the student's status
+                const status = bandLabel(row.band, row.index_90d);
+                const isCritical = status === "Needs attention";
+                const isStrong = status === "Strong";
+                const isOnTrack = status === "On track";
+
+                // Dynamic Colors based on status
+                const cardTheme = isCritical ? "border-red-200 bg-red-50/20 hover:border-red-400 hover:shadow-red-500/20"
+                                : isStrong ? "border-emerald-200 bg-emerald-50/20 hover:border-emerald-400 hover:shadow-emerald-500/20"
+                                : isOnTrack ? "border-blue-200 bg-blue-50/20 hover:border-blue-400 hover:shadow-blue-500/20"
+                                : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-slate-500/10";
+                
+                const avatarTheme = isCritical ? "bg-red-100 text-red-700"
+                                  : isStrong ? "bg-emerald-100 text-emerald-700"
+                                  : isOnTrack ? "bg-blue-100 text-blue-700"
+                                  : "bg-slate-100 text-slate-500";
+                
+                const hoverTextTheme = isCritical ? "group-hover:text-red-700"
+                                     : isStrong ? "group-hover:text-emerald-700"
+                                     : isOnTrack ? "group-hover:text-blue-700"
+                                     : "group-hover:text-slate-700";
+
+                const scoreColor = isCritical ? "text-red-600" : "text-slate-900";
+
+                return (
+                  <Link
+                    key={row.s_id}
+                    to={reportLink(row.s_id)}
+                    className={`group flex flex-col justify-between rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1 shadow-sm ${cardTheme}`}
+                  >
+                    {/* Top: Avatar, Name, Batch */}
+                    <div className="flex items-start gap-3 border-b border-slate-900/5 pb-4">
+                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-4 ring-white shadow-sm ${avatarTheme}`}>
+                        {row.s_name.substring(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className={`truncate text-[15px] font-bold text-slate-900 transition-colors ${hoverTextTheme}`}>
+                          {row.s_name}
+                        </h3>
+                        <p className="mt-0.5 truncate text-xs text-slate-500 font-medium">
+                          {row.s_code || "No Code"} • {row.batch_name}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Middle: Index Score & Trend */}
+                    <div className="flex items-end justify-between py-4">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                          Index Score
+                        </p>
+                        <p className={`text-3xl font-black tracking-tight ${scoreColor}`}>
+                          {row.index_90d == null ? "—" : row.index_90d.toFixed(1)}
+                        </p>
+                      </div>
+                      <div className="pb-1 text-right">
+                        {trendCell(row)}
+                      </div>
+                    </div>
+
+                    {/* Bottom: Band Badge & Focus Area */}
+                    <div className="flex items-center justify-between rounded-xl bg-white/60 px-3 py-2.5">
+                      <Badge tone={bandTone(row.band, row.index_90d)}>
+                        {status}
+                      </Badge>
+                      <span className="text-[11px] font-semibold text-slate-600 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-sm">
+                        {focusLabel(row.focus)}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           )}
         </div>
       </Card>
