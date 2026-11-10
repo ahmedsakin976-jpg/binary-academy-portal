@@ -528,12 +528,12 @@ export default function AdminDashboard() {
                 <h2 className="text-[14px] font-medium text-[var(--text-secondary)] uppercase tracking-wider">
                   Fees collected
                 </h2>
-                {collectionRate === null ? (
-                  <EmptyState
-                    title="No active fees yet"
-                    help="There are no payable fees to show a collection rate."
-                  />
-                ) : (
+                {collectionRate == null ? (
+                                  <EmptyState
+                                    title="No active fees yet"
+                                    help="There are no payable fees to show a collection rate."
+                                  />
+                                ) : (
                   <div className="mt-4 flex flex-col items-center justify-center gap-2">
                     <DonutChart
                       data={[
