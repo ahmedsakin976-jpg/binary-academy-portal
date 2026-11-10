@@ -6,7 +6,6 @@ import { useStudentPortal } from "@/student/StudentPortal";
 import { Badge, Card, EmptyState, PageHeader, Skeleton, Tabs } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
-import { StudentClassPlayer } from "@/components/student/StudentClassPlayer";
 
 type Platform = "zoom" | "meet" | "youtube" | "other" | "offline";
 type Chapter = { id: string; name: string; sort_order: number };
@@ -20,7 +19,6 @@ export default function StudentClasses() {
   const { user, profile } = useAuth();
   const { data } = useStudentPortal();
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [watching, setWatching] = useState<Session | null>(null);
   const [tab, setTab] = useState("upcoming");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
@@ -89,7 +87,7 @@ export default function StudentClasses() {
                 <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{durationLabel(session.duration_minutes)}</span>
               </div>
               <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 sm:flex-row sm:items-center"><div className="min-w-0"><h4 className="line-clamp-2 text-sm font-bold text-slate-900">{session.title}</h4><div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500"><span className="flex items-center gap-1"><CalendarDays size={13}/>{formatDhakaTimestamp(session.starts_at)}</span><span className="flex items-center gap-1"><Clock3 size={13}/>{session.duration_minutes} min</span>{batch?.batchName && <span>{batch.batchName}</span>}</div></div>
-                {session.recording_url && <button type="button" onClick={() => setWatching(session)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-100 sm:opacity-0 sm:group-hover:opacity-100"><PlayCircle size={16}/>Watch</button>}
+                {session.recording_url && <a href={session.recording_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-100 sm:opacity-0 sm:group-hover:opacity-100"><PlayCircle size={16}/>Watch</a>}
               </div>
             </article>;
           })}</div>
@@ -103,6 +101,5 @@ export default function StudentClasses() {
         {session.platform !== "offline" && session.join_url && <a href={session.join_url} target="_blank" rel="noopener noreferrer" className={`ds-button ${joinProminent ? "ds-button-primary" : "ds-button-secondary"}`}><ExternalLink size={18}/>Join</a>}
       </div>{session.note && <p className="whitespace-pre-wrap break-words border-t border-[var(--border)] pt-3 text-[14px] text-[var(--text-secondary)]">{session.note}</p>}</Card>;
     })}</div>}
-    {watching && watching.recording_url && <StudentClassPlayer session={{ id: watching.id, title: watching.title, duration_minutes: watching.duration_minutes, recording_url: watching.recording_url }} studentId={user.id} onClose={() => setWatching(null)}/>}
   </div>;
 }
