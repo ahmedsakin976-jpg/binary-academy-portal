@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -19,6 +19,7 @@ export function useStudentPortal() {
 
 export default function StudentPortalLayout() {
   const { user, profile, loading: authLoading } = useAuth();
+  const location = useLocation();
   const [data, setData] = useState<StudentPortalData>({ student: null, enrollments: [], payments: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -62,7 +63,16 @@ export default function StudentPortalLayout() {
     setLoading(false);
   }, [user]);
 
-  useEffect(() => { if (!authLoading && profile?.role === "student") { setLoading(true); void reload(); } }, [authLoading, profile?.role, reload]);
+  useEffect(() => {
+    if (authLoading || profile?.role !== "student") return;
+    if (location.pathname === "/student") {
+      setLoading(false);
+      setError("");
+      return;
+    }
+    setLoading(true);
+    void reload();
+  }, [authLoading, profile?.role, location.pathname, reload]);
 
   if (authLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
   if (!user || !profile) return <Navigate to="/" replace/>;
