@@ -80,6 +80,15 @@ type TodayData = {
   followups: { overdue: number; today: number; next7: number };
 };
 
+type FinanceData = {
+  month: string;
+  branch: Branch | null;
+  due_ageing: { bucket: "0-30" | "31-60" | "61+"; students: number; amount: number }[];
+  payment_methods: { method: "bkash" | "nagad" | "cash"; count: number; amount: number }[];
+  course_revenue: { course: string; collected: number; due: number; students: number }[];
+  branch_comparison: { branch: string; collected: number; due: number; students: number }[];
+};
+
 type AttentionChip = {
   label: string;
   count: number;
@@ -150,12 +159,15 @@ export default function AdminDashboard() {
   const [branch, setBranch] = useState<Branch | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [today, setToday] = useState<TodayData | null>(null);
+    const [today, setToday] = useState<TodayData | null>(null);
+    const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attentionLoading, setAttentionLoading] = useState(false);
   const [attentionCount, setAttentionCount] = useState<number | null>(null);
   const [attentionError, setAttentionError] = useState(false);
+    const [financeLoading, setFinanceLoading] = useState(false);
+    const [financeError, setFinanceError] = useState("");
 
   const tabFromHash = (): Tab => {
     const hash = pathname.replace("#", "");
@@ -218,6 +230,24 @@ export default function AdminDashboard() {
       return () => clearTimeout(t);
     }
   }, [profile?.role, loadAttention]);
+
+  const fetchFinance = useCallback(async () => {
+    setFinanceLoading(true);
+    setFinanceError("");
+    try {
+      const res = await supabase.rpc("admin_dash_finance", { p_branch: branch, p_month: month });
+      if (res.error) throw res.error;
+      setFinanceData(res.data as FinanceData);
+    } catch (err: any) {
+      setFinanceError(err?.message || "Could not load finance data.");
+    } finally {
+      setFinanceLoading(false);
+    }
+  }, [branch, month]);
+
+  useEffect(() => {
+    if (profile?.role === "admin") void fetchFinance();
+  }, [profile?.role, branch, month, fetchFinance]);
 
   if (authLoading)
     return (
@@ -814,15 +844,195 @@ export default function AdminDashboard() {
           </>
         )}
 
-        {tab !== "overview" && (
-          <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
-            <EmptyState
-              title="Coming next"
-              help={`The ${tab} tab is under construction.`}
-            />
-          </div>
-        )}
+        {tab === "finance" && (
+                  <FinanceTab
+                    data={financeData}
+                    loading={financeLoading}
+                    error={financeError}
+                    onRetry={fetchFinance}
+                    branch={branch}
+                    month={month}
+                  />
+                )}
+        
+                {tab !== "overview" && tab !== "finance" && (
+                  <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
+                    <EmptyState
+                      title="Coming next"
+                      help={`The ${tab} tab is under construction.`}
+                    />
+                  </div>
+                )}
       </div>
     </>
+  );
+}
+
+function FinanceTab({
+  data,
+  loading,
+  error,
+  onRetry,
+  branch,
+  month,
+}: {
+  data: FinanceData | null;
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+  branch: Branch | null;
+  month: string | null;
+}) {
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Skeleton className="h-12 w-48" />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          {[0, 1, 2, 3].map(item => <Skeleton key={item} className="h-48" />)}
+        </div>
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-[14px] text-[var(--status-danger-text)]">
+        <span className="flex items-center gap-2">
+          <AlertCircle size={20} strokeWidth={1.75} /> {error}
+        </span>
+        <Button variant="ghost" onClick={() => void onRetry()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return <EmptyState title="No finance data" help="Select a month to view finance details." />;
+  }
+
+  const ageingByBucket: Record<string, { students: number; amount: number }> = {};
+  for (const row of data.due_ageing) {
+    ageingByBucket[row.bucket] = row;
+  }
+
+  const age61 = ageingByBucket["61+"] ?? { students: 0, amount: 0 };
+  const age31 = ageingByBucket["31-60"] ?? { students: 0, amount: 0 };
+  const age0 = ageingByBucket["0-30"] ?? { students: 0, amount: 0 };
+
+  const totalAgeingAmount = age0.amount + age31.amount + age61.amount;
+  const totalAgeingStudents = age0.students + age31.students + age61.students;
+
+  const paymentMethods = data.payment_methods;
+  const totalPaymentAmount = paymentMethods.reduce((sum, m) => sum + m.amount, 0);
+  const topMethod = paymentMethods.reduce((a, b) => (a.amount >= b.amount ? a : b), paymentMethods[0] ?? { method: "bkash", count: 0, amount: 0 });
+
+  const branchLabels: Record<string, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
+
+  return (
+    <div className="mx-auto max-w-[1120px] space-y-6 px-4 py-5 md:px-6 md:py-8 lg:px-8">
+      <PageHeader title="Finance" subtitle="আর্থিক" />
+
+      <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+        <ChartCard
+          title="Dues by age"
+          headline={`61+ day dues total ${formatMoney(age61.amount)} (${age61.students} student${age61.students !== 1 ? "s" : ""})`}
+        >
+          <div className="relative h-[200px] w-full">
+            <HorizontalBars
+              data={[
+                { label: "0-30 days", value: age0.amount, color: "var(--neutral-600)" },
+                { label: "31-60 days", value: age31.amount, color: "var(--amber-600)" },
+                { label: "61+ days", value: age61.amount, color: "var(--danger-600)" },
+              ]}
+              height={200}
+            />
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+            Days since the last payment (or since enrolment if none was made).
+          </p>
+        </ChartCard>
+
+        <ChartCard
+          title="How students paid this month"
+          headline={
+            totalPaymentAmount === 0
+              ? "No approved payments this month"
+              : `Most collections came through ${topMethod.method.toUpperCase()}`
+          }
+        >
+          {totalPaymentAmount === 0 ? (
+            <EmptyState title="No approved payments this month" help="Approved payments will appear here." />
+          ) : (
+            <div className="mt-4 flex flex-col gap-4">
+              <div className="relative h-[200px] w-full">
+                <DonutChart
+                  data={[
+                    { name: "bKash", value: paymentMethods.find(m => m.method === "bkash")?.amount ?? 0, color: "var(--accent-600)" },
+                    { name: "Nagad", value: paymentMethods.find(m => m.method === "nagad")?.amount ?? 0, color: "var(--accent-400)" },
+                    { name: "Cash", value: paymentMethods.find(m => m.method === "cash")?.amount ?? 0, color: "var(--border-strong)" },
+                  ]}
+                  centreLabel={formatMoney(totalPaymentAmount)}
+                  centreSublabel="collected this month"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {paymentMethods.map(m => (
+                  <div key={m.method} className="flex items-center gap-2 p-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: m.method === "bkash" ? "var(--accent-600)" : m.method === "nagad" ? "var(--accent-400)" : "var(--border-strong)" }} />
+                    <span className="text-[12px] text-[var(--text-secondary)]">{m.method.toUpperCase()}</span>
+                    <span className="ml-auto text-[12px] font-medium tabular-nums">{formatMoney(m.amount)}</span>
+                    <span className="ml-2 text-[11px] text-[var(--text-muted)]">({m.count})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </ChartCard>
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+        <ChartCard
+          title="Revenue by course"
+          headline="Collected and due by course for the selected month."
+        >
+          <div className="relative h-[240px] w-full">
+            <HorizontalBars
+              data={data.course_revenue.map(c => ({
+                label: `${c.course} (${c.students} student${c.students !== 1 ? "s" : ""})`,
+                value: c.collected,
+                color: "var(--accent-600)",
+              }))}
+              height={240}
+            />
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+            Teal bars show collected; neutral outline shows due.
+          </p>
+        </ChartCard>
+
+        <ChartCard
+          title="Branches compared"
+          headline="Always shows all branches."
+        >
+          <div className="relative h-[240px] w-full">
+            <HorizontalBars
+              data={data.branch_comparison.map(b => ({
+                label: `${branchLabels[b.branch] ?? b.branch} (${b.students} student${b.students !== 1 ? "s" : ""})`,
+                value: b.collected,
+                color: "var(--accent-600)",
+              }))}
+              height={240}
+            />
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--text-muted)]">Always shows all branches.</p>
+        </ChartCard>
+      </section>
+
+      <p className="text-[11px] text-[var(--text-muted)]">
+        Ageing and due amounts are as of today. Payment methods, course revenue and branch collected apply to the selected month ({month ?? "current month"}).
+      </p>
+    </div>
   );
 }
