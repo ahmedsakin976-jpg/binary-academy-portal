@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, ArrowRight, Calendar, ChevronDown, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, LogOut, Menu, MessageSquare, Moon, Phone, RefreshCw, Sun, Users, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -266,75 +266,75 @@ export default function AdminDashboard() {
   const paidTotal = stats?.paid_total ?? 0;
 
   // Build attention chips
-  const attentionChips: AttentionChip[] = [
+    const attentionChips: AttentionChip[] = [
+      {
+        label: "payments to approve",
+        count: 0,
+        href: "/admin/payments",
+        tone: "amber" as const,
+        icon: <CreditCard size={16} strokeWidth={1.5} />,
+      },
+      {
+        label: "new applications",
+        count: 0,
+        href: "/admin/inquiries",
+        tone: "neutral" as const,
+        icon: <HelpCircle size={16} strokeWidth={1.5} />,
+      },
+      {
+        label: "dues older than 30 days",
+        count: 0,
+        href: "/admin/dues",
+        tone: "amber" as const,
+        icon: <Calendar size={16} strokeWidth={1.5} />,
+      },
+      {
+        label: "students without a login",
+        count: 0,
+        href: "/admin/students",
+        tone: "neutral" as const,
+        icon: <Users size={16} strokeWidth={1.5} />,
+      },
+      {
+        label: "have not changed their password",
+        count: 0,
+        href: "/admin/students",
+        tone: "neutral" as const,
+        icon: <X size={16} strokeWidth={1.5} />,
+      },
+      {
+        label: "not enrolled in a batch",
+        count: 0,
+        href: "/admin/students",
+        tone: "neutral" as const,
+        icon: <GraduationCap size={16} strokeWidth={1.5} />,
+      },
     {
-      label: "payments to approve",
-      count: 0,
-      href: "/admin/payments",
-      tone: "amber",
-      icon: <CreditCard size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "new applications",
-      count: 0,
-      href: "/admin/inquiries",
-      tone: "neutral",
-      icon: <HelpCircle size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "dues older than 30 days",
-      count: 0,
-      href: "/admin/dues",
-      tone: "amber",
-      icon: <Calendar size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "students without a login",
-      count: 0,
-      href: "/admin/students",
-      tone: "neutral",
-      icon: <Users size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "have not changed their password",
-      count: 0,
-      href: "/admin/students",
-      tone: "neutral",
-      icon: <X size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "not enrolled in a batch",
-      count: 0,
-      href: "/admin/students",
-      tone: "neutral",
-      icon: <GraduationCap size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "follow-ups due",
-      count: attentionCount ?? 0,
-      href: "/admin/student-index",
-      tone: "amber",
-      icon: <LayoutList size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "quiz closing within 24 hours",
-      count:
-        todayData?.open_quizzes.filter(
-          q =>
-            new Date(q.closes_at).getTime() - now.getTime() <= 86400000
-        ).length ?? 0,
-      href: "/admin/quizzes",
-      tone: "amber",
-      icon: <Clock size={16} strokeWidth={1.5} />,
-    },
-    {
-      label: "classes today without attendance",
-      count:
-        todayData?.sessions_today.filter(s => !s.attendance_marked).length ?? 0,
-      href: "/admin/attendance",
-      tone: "amber",
-      icon: <Calendar size={16} strokeWidth={1.5} />,
-    },
+          label: "follow-ups due",
+          count: attentionCount ?? 0,
+          href: "/admin/student-index",
+          tone: "amber" as const,
+          icon: <LayoutList size={16} strokeWidth={1.5} />,
+        },
+        {
+          label: "quiz closing within 24 hours",
+          count:
+            todayData?.open_quizzes.filter(
+              q =>
+                new Date(q.closes_at).getTime() - now.getTime() <= 86400000
+            ).length ?? 0,
+          href: "/admin/quizzes",
+          tone: "amber" as const,
+          icon: <Clock size={16} strokeWidth={1.5} />,
+        },
+        {
+          label: "classes today without attendance",
+          count:
+            todayData?.sessions_today.filter(s => !s.attendance_marked).length ?? 0,
+          href: "/admin/attendance",
+          tone: "amber" as const,
+          icon: <Calendar size={16} strokeWidth={1.5} />,
+        },
   ].filter(c => c.count > 0);
 
   const visibleChips = attentionChips.slice(0, 8);
