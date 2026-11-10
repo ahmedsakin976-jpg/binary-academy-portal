@@ -802,7 +802,9 @@ export default function AdminDashboard() {
                       to={chip.href}
                       className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[12px] font-medium whitespace-nowrap hover:bg-[var(--surface-subtle)]"
                     >
-                      <chip.icon className={`text-[var(--text-secondary)] ${chip.tone === "amber" ? "text-[var(--status-warning-text)]" : ""}`} />
+                      <span className={`text-[var(--text-secondary)] ${chip.tone === "amber" ? "text-[var(--status-warning-text)]" : ""}`}>
+                        {chip.icon}
+                      </span>
                       <span className="tabular-nums">{chip.count}</span> {chip.label}
                     </Link>
                   ))}
