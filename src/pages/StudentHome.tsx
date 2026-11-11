@@ -217,7 +217,7 @@ export default function StudentHome() {
   const attendanceProgress = indexData?.attendance;
   const feePercent = feeData && Number(feeData.payable) > 0 ? Math.max(0, Math.min(100, Number(feeData.paid) / Number(feeData.payable) * 100)) : 0;
 
-  return <main className="-mx-4 -mt-16 min-h-screen bg-[#F8FAFC] pb-24 md:-mx-8 md:-mt-8">
+  return <main className="-mx-4 min-h-screen bg-[#F8FAFC] pb-24 md:-mx-8 md:-mt-8">
     <header className="rounded-b-[2.5rem] bg-gradient-to-br from-teal-600 via-teal-700 to-emerald-800 px-5 pb-14 pt-[76px] text-white md:px-8 md:pb-16 md:pt-12">
       <div className="mx-auto flex max-w-6xl items-start justify-between gap-4">
         <div className="min-w-0">

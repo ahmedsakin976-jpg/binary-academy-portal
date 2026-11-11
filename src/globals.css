@@ -178,11 +178,14 @@
 .sidebar-nav-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--border-strong); }
 .sidebar-nav-scroll::-webkit-scrollbar-track { background: transparent; }
 .app-shell-main { width: 100%; min-height: 100dvh; min-width: 0; overflow-x: clip; padding: 64px 16px calc(88px + env(safe-area-inset-bottom)); }
+.app-shell-student .app-shell-main { padding: 0 16px calc(6rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) {
   .app-shell-main { padding: 32px 24px; }
+  .app-shell-student .app-shell-main { padding: 32px 24px 2rem; }
 }
 @media (min-width: 1024px) {
   .app-shell-main { padding: 32px; }
+  .app-shell-student .app-shell-main { padding: 32px; }
 }
 .app-shell-content { width: 100%; max-width: 1120px; min-width: 0; margin-inline: auto; }
 .app-shell-public .app-shell-main { padding: 0; }
