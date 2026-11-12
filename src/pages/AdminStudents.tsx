@@ -12,9 +12,8 @@ type Student = {
   phone: string; 
   branch: Branch | null; 
   status: "active" | "dropped";
-  // Mocking vital signs for the UI - wire these up to your real views/RPCs
-  vital_attendance_pct?: number; 
-  vital_pending_fee?: boolean;
+  vital_attendance_pct: number; 
+  vital_pending_fee: boolean;
 };
 
 const getInitials = (name: string) => name.substring(0, 2).toUpperCase();
@@ -28,20 +27,12 @@ export default function AdminStudentList() {
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
-    // Fetch base students
-    const { data, error } = await supabase
-      .from("students")
-      .select("id, full_name, phone, branch, status")
-      .order("full_name");
+    
+    // Fetch actual aggregated data from the new RPC
+    const { data, error } = await supabase.rpc("admin_student_directory_vitals");
 
     if (!error && data) {
-      // Simulate "Vital Signs" data mapping (Replace with your actual left joins or RPC logic)
-      const enhancedData = data.map(s => ({
-        ...s,
-        vital_attendance_pct: Math.floor(Math.random() * 40) + 60, // Mock: 60-100%
-        vital_pending_fee: Math.random() > 0.8, // Mock: 20% chance of pending fee
-      }));
-      setStudents(enhancedData as Student[]);
+      setStudents(data as Student[]);
     }
     setLoading(false);
   }, []);
@@ -111,7 +102,7 @@ export default function AdminStudentList() {
             return (
               <article key={student.id} className="relative flex flex-col bg-white rounded-[2.5rem] p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:border-blue-200 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
                 
-                {/* 1. Header (Identity) */}
+                {/* Header (Identity) */}
                 <div className="flex items-start gap-4 mb-6">
                   <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-100 to-slate-200 border-2 border-white shadow-md text-lg font-black text-slate-600">
                     {getInitials(student.full_name)}
@@ -133,15 +124,15 @@ export default function AdminStudentList() {
                   </div>
                 </div>
 
-                {/* 2. Vital Signs Section */}
+                {/* Vital Signs Section */}
                 <div className="flex-1 space-y-5 bg-slate-50/50 rounded-2xl p-4 border border-slate-100/50">
                   
                   {/* Attendance Bar */}
                   <div>
                     <div className="flex justify-between items-end mb-2">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Monthly Attendance</span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Lifetime Attendance</span>
                       <span className={`text-sm font-black ${isLowAttendance ? 'text-red-500' : 'text-emerald-500'}`}>
-                        {attPct}%
+                        {Number(attPct).toFixed(1)}%
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/50">
@@ -175,7 +166,7 @@ export default function AdminStudentList() {
                   </div>
                 </div>
 
-                {/* 3. Actions Footer */}
+                {/* Actions Footer */}
                 <div className="mt-6 flex items-center gap-3">
                   <a 
                     href={`tel:${student.phone}`} 
