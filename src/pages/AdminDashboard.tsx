@@ -233,11 +233,11 @@ function FinanceTab({ data, loading, error, onRetry, branch, month }: { data: Fi
       <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8">
           <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">Course Revenue</h2>
-          <div className="mt-4 h-[250px] w-full"><HorizontalBars data={course_revenue.map((row) => ({ label: row.course, value: row.collected, color: "var(--accent-600)" })} height={250}/></div>
+          <div className="mt-4 h-[250px] w-full"><HorizontalBars data={course_revenue.map((row) => ({ label: row.course, value: row.collected, color: "var(--accent-600)" }))} height={250}/></div>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8">
           <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">Branch Comparison</h2>
-          <div className="mt-4 h-[250px] w-full"><HorizontalBars data={branch_comparison.map((row) => ({ label: row.branch, value: row.collected, color: "var(--accent-600)" })} height={250}/></div>
+          <div className="mt-4 h-[250px] w-full"><HorizontalBars data={branch_comparison.map((row) => ({ label: row.branch, value: row.collected, color: "var(--accent-600)" }))} height={250}/></div>
         </div>
       </section>
     </div>
