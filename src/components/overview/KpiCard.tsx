@@ -12,7 +12,6 @@ type KpiCardProps = {
   sparklineData?: { value: number; label?: string }[];
   sparklineColor?: string;
   href?: string;
-  children?: React.ReactNode;
 };
 
 export function KpiCard({
@@ -26,7 +25,6 @@ export function KpiCard({
   sparklineData,
   sparklineColor = "var(--accent-600)",
   href,
-  children,
 }: KpiCardProps) {
   const content = (
     <article className="group relative rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 hover:border-[var(--border-strong)] transition-colors">
@@ -59,7 +57,6 @@ export function KpiCard({
           {change}
         </p>
       )}
-      {children}
     </article>
   );
 
