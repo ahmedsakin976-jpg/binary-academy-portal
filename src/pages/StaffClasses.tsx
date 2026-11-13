@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { AlertCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Pencil, Plus, Trash2, Calendar, Clock, Video, MonitorPlay, Users, ExternalLink, PlayCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "@/components/design-system";
+import { Button, ConfirmDialog, EmptyState, Input, Modal, Select, Skeleton } from "@/components/design-system";
 import { formatDhakaTimestamp } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
 
@@ -13,24 +13,29 @@ type Chapter = { id: string; name: string; sort_order: number };
 type Topic = { id: string; chapter_id: string; name: string; sort_order: number };
 type Session = { id: string; batch_id: string; chapter_id: string | null; topic_id: string | null; title: string; starts_at: string; duration_minutes: number; platform: Platform; join_url: string | null; recording_url: string | null; note: string | null };
 type SessionForm = { title: string; chapter_id: string; topic_id: string; starts_at: string; duration_minutes: string; platform: Platform; join_url: string; recording_url: string; note: string };
+
 const blank: SessionForm = { title: "", chapter_id: "", topic_id: "", starts_at: "", duration_minutes: "60", platform: "zoom", join_url: "", recording_url: "", note: "" };
 const platforms: Platform[] = ["zoom", "meet", "youtube", "other", "offline"];
 const dateTimeFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 function toDhakaInput(value: string) { const parts = Object.fromEntries(dateTimeFormat.formatToParts(new Date(value)).map(part => [part.type, part.value])); return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`; }
 function isHttps(value: string) { return !value || value.startsWith("https://"); }
 
 export default function StaffClasses() {
   const { user, profile, loading: authLoading } = useAuth();
   const rolePath = useLocation().pathname.startsWith("/admin") ? "admin" : "teacher";
+  
   const [batches, setBatches] = useState<Batch[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [batchId, setBatchId] = useState("");
   const [sessions, setSessions] = useState<Session[]>([]);
+  
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState("");
   const [error, setError] = useState("");
+  
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Session | null>(null);
   const [form, setForm] = useState<SessionForm>(blank);
@@ -41,6 +46,7 @@ export default function StaffClasses() {
     if (loadError) setError(loadError.message);
     else { const rows = (data ?? []) as Batch[]; setBatches(rows); setBatchId(current => current || rows[0]?.id || ""); }
   }, []);
+
   const loadAssignments = useCallback(async () => {
     const [chapterResult, topicResult] = await Promise.all([
       supabase.from("chapters").select("id, name, sort_order").eq("is_active", true).order("sort_order"),
@@ -51,34 +57,57 @@ export default function StaffClasses() {
     if (topicResult.error) setError(topicResult.error.message);
     else setTopics((topicResult.data ?? []) as Topic[]);
   }, []);
+
   const loadSessions = useCallback(async () => {
     if (!batchId) { setSessions([]); setLoading(false); return; }
     setLoading(true); setError("");
     const { data, error: loadError } = await supabase.from("class_sessions").select("id, batch_id, chapter_id, topic_id, title, starts_at, duration_minutes, platform, join_url, recording_url, note").eq("batch_id", batchId).order("starts_at", { ascending: true });
+    
     if (loadError) setError(loadError.message);
     else setSessions(((data ?? []) as Session[]).sort((a, b) => (a.starts_at < new Date().toISOString() ? 1 : 0) - (b.starts_at < new Date().toISOString() ? 1 : 0) || Date.parse(a.starts_at) - Date.parse(b.starts_at)));
     setLoading(false);
   }, [batchId]);
+
   useEffect(() => { if (profile?.role === rolePath) { void loadBatches(); void loadAssignments(); } }, [profile?.role, rolePath, loadBatches, loadAssignments]);
   useEffect(() => { if (profile?.role === rolePath) void loadSessions(); }, [profile?.role, rolePath, loadSessions]);
 
-  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
+  if (authLoading) return <div className="mx-auto max-w-7xl px-4 py-8"><Skeleton className="h-[200px] w-full rounded-[2.5rem]" /></div>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
+
   const startNew = () => { setEditing(null); setForm(blank); setError(""); setFormOpen(true); };
-  const startEdit = (session: Session) => { setEditing(session); setForm({ title: session.title, chapter_id: session.chapter_id ?? "", topic_id: session.topic_id ?? "", starts_at: toDhakaInput(session.starts_at), duration_minutes: String(session.duration_minutes), platform: session.platform, join_url: session.join_url ?? "", recording_url: session.recording_url ?? "", note: session.note ?? "" }); setError(""); setFormOpen(true); };
+  
+  const startEdit = (session: Session) => { 
+    setEditing(session); 
+    setForm({ 
+      title: session.title, 
+      chapter_id: session.chapter_id ?? "", 
+      topic_id: session.topic_id ?? "", 
+      starts_at: toDhakaInput(session.starts_at), 
+      duration_minutes: String(session.duration_minutes), 
+      platform: session.platform, 
+      join_url: session.join_url ?? "", 
+      recording_url: session.recording_url ?? "", 
+      note: session.note ?? "" 
+    }); 
+    setError(""); setFormOpen(true); 
+  };
+
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError("");
     if (!batchId) { setError("Choose a batch first."); return; }
     if (!isHttps(form.join_url) || !isHttps(form.recording_url)) { setError("Links must start with https://."); return; }
     const duration = Number(form.duration_minutes);
     if (!Number.isInteger(duration) || duration < 1) { setError("Duration must be a positive number of minutes."); return; }
+    
     setSaving(true);
     const values = { batch_id: batchId, chapter_id: form.chapter_id || null, topic_id: form.topic_id || null, title: form.title.trim(), starts_at: `${form.starts_at}:00+06:00`, duration_minutes: duration, platform: form.platform, join_url: form.join_url.trim() || null, recording_url: form.recording_url.trim() || null, note: form.note.trim() || null };
+    
     const result = editing ? await supabase.from("class_sessions").update(values).eq("id", editing.id) : await supabase.from("class_sessions").insert(values);
     if (result.error) { setError(result.error.message); setSaving(false); return; }
     setSaving(false); setFormOpen(false); setEditing(null); await loadSessions();
   };
+
   const remove = async () => {
     if (!confirmDelete) return;
     setDeletingId(confirmDelete.id); setError("");
@@ -88,15 +117,158 @@ export default function StaffClasses() {
     setDeletingId(""); setConfirmDelete(null);
   };
 
-  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
-    <PageHeader title="Classes" actions={<Button onClick={startNew} disabled={!batches.length}><Plus size={20}/>Add class</Button>}/>
-    <Card><Select label="Batch" value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select></Card>
-    {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20}/><span className="break-words">{error}</span></p>}
-    {loading ? <div className="space-y-3">{[0,1,2].map(item => <Skeleton key={item} className="h-32 w-full"/>)}</div> : !batchId ? <EmptyState title="Choose a batch" help="Select a batch to view class sessions."/> : sessions.length === 0 ? <EmptyState title="No classes scheduled" help="Add a class session for this batch." action={<Button onClick={startNew}><Plus size={20}/>Add class</Button>}/> : <div className="space-y-3">{sessions.map(session => <Card key={session.id} className="space-y-3"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-[18px] font-semibold">{session.title}</h2><p className="mt-1 text-[14px] text-[var(--text-secondary)]">{formatDhakaTimestamp(session.starts_at)} · {session.duration_minutes} min</p><div className="mt-1 flex flex-wrap items-center gap-2"><Badge tone="neutral">{session.platform}</Badge>{session.topic_id && <Badge tone="info">{topics.find(topic => topic.id === session.topic_id)?.name ?? "Topic"}</Badge>}</div></div><div className="flex gap-2"><Button variant="secondary" aria-label="Edit class" onClick={() => startEdit(session)}><Pencil size={18}/></Button><Button variant="danger" aria-label="Delete class" onClick={() => setConfirmDelete(session)}><Trash2 size={18}/></Button></div></div>{session.note && <p className="whitespace-pre-wrap text-[14px] text-[var(--text-secondary)]">{session.note}</p>}{session.join_url && <a href={session.join_url} target="_blank" rel="noopener noreferrer" className="break-all text-[14px] text-[var(--accent-700)]">Join link</a>}{session.recording_url && <a href={session.recording_url} target="_blank" rel="noopener noreferrer" className="break-all text-[14px] text-[var(--accent-700)]">Recording</a>}</Card>)}</div>}
-  </div>
-  <Modal open={formOpen} onOpenChange={setFormOpen} title={editing ? "Edit class" : "Add class"} description="Set the batch, schedule, and class details." fullScreen footer={<><Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button><Button type="submit" form="class-form" loading={saving}>{saving ? "Saving…" : "Save class"}</Button></>}>
-    <form id="class-form" onSubmit={save} className="space-y-4"><Input label="Title" required value={form.title} onChange={event => setForm(current => ({ ...current, title: event.target.value }))}/><Select label="Chapter" value={form.chapter_id} onChange={event => setForm(current => ({ ...current, chapter_id: event.target.value, topic_id: "" }))}><option value="">No specific chapter</option>{chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.name}</option>)}</Select><Select label="Topic" value={form.topic_id} disabled={!form.chapter_id} onChange={event => setForm(current => ({ ...current, topic_id: event.target.value }))}><option value="">{form.chapter_id ? "No specific topic" : "Select a chapter first"}</option>{topics.filter(topic => topic.chapter_id === form.chapter_id).map(topic => <option key={topic.id} value={topic.id}>{topic.name}</option>)}</Select><Input label="Date and time (Dhaka)" type="datetime-local" required value={form.starts_at} onChange={event => setForm(current => ({ ...current, starts_at: event.target.value }))}/><Input label="Duration (minutes)" type="number" min="1" step="1" required value={form.duration_minutes} onChange={event => setForm(current => ({ ...current, duration_minutes: event.target.value }))}/><Select label="Platform" value={form.platform} onChange={event => setForm(current => ({ ...current, platform: event.target.value as Platform }))}>{platforms.map(platform => <option key={platform} value={platform}>{platform}</option>)}</Select>{form.platform !== "offline" && <Input label="Join link (optional)" type="url" value={form.join_url} onChange={event => setForm(current => ({ ...current, join_url: event.target.value }))} helper="Must start with https://"/>}<Input label="Recording link (optional)" type="url" value={form.recording_url} onChange={event => setForm(current => ({ ...current, recording_url: event.target.value }))} helper="Must start with https://"/><label className="block text-[14px] font-medium text-[var(--text-secondary)]">Note<textarea rows={4} value={form.note} onChange={event => setForm(current => ({ ...current, note: event.target.value }))} className="ds-input mt-1.5 min-h-24 w-full resize-y"/></label>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
-  </Modal>
-  <Modal open={!!confirmDelete} onOpenChange={open => { if (!open) setConfirmDelete(null); }} title="Delete class?" description={`Delete “${confirmDelete?.title ?? "this session"}”? This cannot be undone.`} footer={<><Button variant="secondary" onClick={() => setConfirmDelete(null)}>Cancel</Button><Button variant="danger" loading={!!deletingId} onClick={() => void remove()}>Delete class</Button></>}>{null}</Modal>
-  </>;
+  const platformIcons = {
+    zoom: <Video size={16} className="text-blue-500" />,
+    meet: <Video size={16} className="text-emerald-500" />,
+    youtube: <MonitorPlay size={16} className="text-red-500" />,
+    offline: <Users size={16} className="text-slate-500" />,
+    other: <ExternalLink size={16} className="text-indigo-500" />
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 md:px-8 md:py-10 min-h-screen bg-slate-50/50 pb-24">
+      
+      {/* Premium Header & Filters */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 bg-white/90 backdrop-blur-md p-6 sm:p-8 rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] animate-in fade-in slide-in-from-top-4">
+        <div>
+          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Classes</h1>
+          <p className="text-xs font-bold text-slate-400 mt-2 uppercase tracking-widest">Schedule & Recordings</p>
+        </div>
+        
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+          <select value={batchId} onChange={e => setBatchId(e.target.value)} className="w-full sm:w-64 px-4 h-12 bg-slate-50 border-transparent rounded-xl text-sm font-bold text-slate-600 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer shadow-sm">
+            <option value="">Choose a batch</option>
+            {batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+          </select>
+          <button onClick={startNew} disabled={!batches.length} className="w-full sm:w-auto flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-sm font-bold transition-all shadow-md">
+            <Plus size={18} strokeWidth={2.5}/> Add Class
+          </button>
+        </div>
+      </div>
+
+      {error && <div role="alert" className="p-4 bg-red-50 text-red-700 font-bold text-sm rounded-2xl shadow-sm flex items-center gap-2 border border-red-100"><AlertCircle size={20}/>{error}</div>}
+
+      {/* Grid Content */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map(n => <Skeleton key={n} className="h-48 w-full rounded-[2rem]" />)}
+        </div>
+      ) : !batchId ? (
+        <div className="py-24 bg-white rounded-[3rem] border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
+          <div className="h-16 w-16 bg-slate-50 rounded-full flex items-center justify-center text-slate-400 mb-3"><Users size={24}/></div>
+          <p className="text-sm font-bold text-slate-500">Select a batch above to view scheduled classes.</p>
+        </div>
+      ) : sessions.length === 0 ? (
+        <div className="py-24 bg-white rounded-[3rem] border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
+          <p className="text-sm font-bold text-slate-500 mb-4">No classes scheduled for this batch.</p>
+          <button onClick={startNew} className="flex items-center gap-2 px-6 py-3 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-bold text-sm transition-colors"><Plus size={16}/> Add First Class</button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {sessions.map(session => {
+            const isPast = new Date(session.starts_at) < new Date();
+            
+            return (
+              <article key={session.id} className={`group relative flex flex-col bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 hover:shadow-xl hover:border-blue-200 transition-all duration-300 transform hover:-translate-y-1 ${isPast ? 'opacity-80 hover:opacity-100' : ''}`}>
+                
+                {/* Header: Platform & Time */}
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <div className="flex items-center gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                    {platformIcons[session.platform]}
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">{session.platform}</span>
+                  </div>
+                  {isPast && <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 bg-slate-100 px-2 py-1 rounded-md">Past</span>}
+                </div>
+
+                {/* Title & Schedule */}
+                <div className="mb-5 flex-1">
+                  <h2 className="text-lg font-black text-slate-900 leading-tight mb-3">{session.title}</h2>
+                  <div className="space-y-1.5">
+                    <p className="flex items-center gap-2 text-xs font-bold text-slate-500"><Calendar size={14} className="text-slate-400"/> {formatDhakaTimestamp(session.starts_at)}</p>
+                    <p className="flex items-center gap-2 text-xs font-bold text-slate-500"><Clock size={14} className="text-slate-400"/> {session.duration_minutes} minutes</p>
+                  </div>
+                  
+                  {/* Topic Tag */}
+                  {session.topic_id && (
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      <span className="bg-blue-50 text-blue-600 rounded-lg px-2.5 py-1 text-[9px] font-black uppercase tracking-widest truncate max-w-[200px]">
+                        {topics.find(t => t.id === session.topic_id)?.name ?? "Topic"}
+                      </span>
+                    </div>
+                  )}
+                  {session.note && <p className="mt-4 text-xs font-medium text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100 italic break-words">{session.note}</p>}
+                </div>
+
+                {/* Links */}
+                {(session.join_url || session.recording_url) && (
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    {session.join_url && <a href={session.join_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-xl px-4 py-2 text-xs font-bold transition-colors"><ExternalLink size={14}/> Join Link</a>}
+                    {session.recording_url && <a href={session.recording_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl px-4 py-2 text-xs font-bold transition-colors"><PlayCircle size={14}/> Recording</a>}
+                  </div>
+                )}
+
+                {/* Action Footer */}
+                <div className="flex items-center gap-2 mt-auto pt-4 border-t border-slate-50">
+                  <button onClick={() => startEdit(session)} className="flex-1 flex items-center justify-center gap-2 h-10 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-[11px] font-black uppercase tracking-widest transition-colors shadow-sm">
+                    <Pencil size={14} strokeWidth={2.5}/> Edit
+                  </button>
+                  <button onClick={() => setConfirmDelete(session)} className="flex items-center justify-center h-10 w-10 shrink-0 bg-white border border-transparent text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors" title="Delete Class">
+                    <Trash2 size={16} strokeWidth={2.5}/>
+                  </button>
+                </div>
+
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Class Form Modal */}
+      <Modal open={formOpen} onOpenChange={setFormOpen} title={editing ? "Edit Class" : "Add Class"} description="Schedule a live session or upload a recording." fullScreen footer={<><Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving} className="rounded-xl h-12 px-6">Cancel</Button><Button type="submit" form="class-form" loading={saving} className="bg-slate-900 rounded-xl h-12 px-6">{saving ? "Saving…" : "Save Class"}</Button></>}>
+        <form id="class-form" onSubmit={save} className="space-y-6">
+          
+          <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 space-y-4">
+             <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-400">Class Details</h3>
+             <Input label="Title" required value={form.title} onChange={e => setForm(c => ({ ...c, title: e.target.value }))} className="bg-white"/>
+             
+             <div className="grid gap-4 sm:grid-cols-2">
+               <Select label="Chapter (Optional)" value={form.chapter_id} onChange={e => setForm(c => ({ ...c, chapter_id: e.target.value, topic_id: "" }))} className="bg-white">
+                 <option value="">No specific chapter</option>
+                 {chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.name}</option>)}
+               </Select>
+               <Select label="Topic (Optional)" value={form.topic_id} disabled={!form.chapter_id} onChange={e => setForm(c => ({ ...c, topic_id: e.target.value }))} className="bg-white">
+                 <option value="">{form.chapter_id ? "No specific topic" : "Select a chapter first"}</option>
+                 {topics.filter(topic => topic.chapter_id === form.chapter_id).map(topic => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
+               </Select>
+             </div>
+             
+             <label className="block">
+               <span className="mb-2 block text-xs font-black uppercase tracking-widest text-slate-500">Note for students</span>
+               <textarea rows={3} value={form.note} onChange={e => setForm(c => ({ ...c, note: e.target.value }))} className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none resize-y"/>
+             </label>
+          </div>
+
+          <div className="bg-blue-50/50 p-6 rounded-3xl border border-blue-100/50 space-y-4">
+             <h3 className="text-[10px] font-black uppercase tracking-widest text-blue-500">Schedule & Platform</h3>
+             <div className="grid gap-4 sm:grid-cols-3">
+               <div className="sm:col-span-2"><Input label="Date and time (Dhaka)" type="datetime-local" required value={form.starts_at} onChange={e => setForm(c => ({ ...c, starts_at: e.target.value }))} className="bg-white"/></div>
+               <div><Input label="Duration (mins)" type="number" min="1" step="1" required value={form.duration_minutes} onChange={e => setForm(c => ({ ...c, duration_minutes: e.target.value }))} className="bg-white"/></div>
+             </div>
+             
+             <Select label="Platform" value={form.platform} onChange={e => setForm(c => ({ ...c, platform: e.target.value as Platform }))} className="bg-white">
+               {platforms.map(platform => <option key={platform} value={platform}>{platform.charAt(0).toUpperCase() + platform.slice(1)}</option>)}
+             </Select>
+             
+             {form.platform !== "offline" && <Input label="Join link (Optional)" type="url" value={form.join_url} onChange={e => setForm(c => ({ ...c, join_url: e.target.value }))} helper="Must start with https://" className="bg-white"/>}
+             <Input label="Recording link (Optional)" type="url" value={form.recording_url} onChange={e => setForm(c => ({ ...c, recording_url: e.target.value }))} helper="Must start with https://" className="bg-white"/>
+          </div>
+
+          {error && <p role="alert" className="p-4 bg-red-50 text-red-700 font-bold text-sm rounded-xl border border-red-100">{error}</p>}
+        </form>
+      </Modal>
+
+      <ConfirmDialog open={!!confirmDelete} onOpenChange={open => { if (!open) setConfirmDelete(null); }} title="Delete Class?" description={`Are you sure you want to delete “${confirmDelete?.title ?? "this session"}”? This action cannot be undone.`} footer={<><Button variant="secondary" onClick={() => setConfirmDelete(null)} className="rounded-xl h-12 px-6">Cancel</Button><Button loading={!!deletingId} onClick={() => void remove()} className="bg-red-600 hover:bg-red-700 text-white rounded-xl h-12 px-6">Delete Class</Button></>}>{null}</ConfirmDialog>
+
+    </main>
+  );
 }
