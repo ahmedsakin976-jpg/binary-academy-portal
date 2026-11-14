@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Award, BookOpenCheck, Check, ChevronRight, Clock3, Crown, Flame, FolderOpen, Info, MapPin, Sparkles, Star, Target, TrendingUp, Zap } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge, Button, Card, EmptyState, Modal, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
@@ -184,6 +184,7 @@ export default function StudentHome() {
     ["Sit an exam", pointData?.breakdown_lifetime.exam ?? 0],
   ] as const;
   const bandName = indexData?.band === "strong" ? "Strong" : indexData?.band === "on_track" ? "On track" : "Needs focus";
+  const progressScore = Math.max(0, Math.min(100, Number(indexData?.index ?? 0)));
   const focusTip = indexData?.focus ? focusTips[indexData.focus] : "Keep learning consistently to build your index.";
   const trendLine = indexData?.trend === "up" ? `Up ${Number(indexData.trend_change ?? 0)} points in the last 30 days` : indexData?.trend === "down" ? `Down ${Math.abs(Number(indexData.trend_change ?? 0))} points in the last 30 days` : indexData?.trend === "steady" ? "Steady" : "Not enough history yet";
 
@@ -289,7 +290,21 @@ export default function StudentHome() {
                     <p className="mt-1 text-xs italic text-slate-400">{trendLine}</p>
                   </>}
                 </div>
-                {indexData.enough_data && <span className={`mt-1 inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${indexData.band === "strong" ? "border-emerald-200 bg-emerald-100 text-emerald-700" : indexData.band === "on_track" ? "border-slate-200 bg-slate-100 text-slate-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{bandName}</span>}
+                {indexData.enough_data && <div className="flex shrink-0 flex-col items-center gap-2">
+                  <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${indexData.band === "strong" ? "border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400" : indexData.band === "on_track" ? "border-slate-200 bg-slate-100 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300" : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"}`}>{bandName}</span>
+                  <div className="relative h-24 w-24" role="img" aria-label={`Student Index progress: ${indexData.index == null ? "not available" : `${Number(indexData.index).toFixed(1)} out of 100`}`}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={[{ value: progressScore }, { value: 100 - progressScore }]} dataKey="value" cx="50%" cy="50%" startAngle={90} endAngle={-270} innerRadius={35} outerRadius={43} stroke="none" isAnimationActive animationDuration={700}>
+                          <Cell fill="var(--accent-600)"/>
+                          <Cell fill="var(--surface-subtle)"/>
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <span className="absolute inset-0 flex items-center justify-center tabular-nums text-sm font-black text-slate-900 dark:text-white">{indexData.index == null ? "—" : Number(indexData.index).toFixed(1)}</span>
+                  </div>
+                  <span className="-mt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Index / 100</span>
+                </div>}
               </div>
               {!indexData.enough_data ? <ul className="mt-5 space-y-3">{pendingBadges.map(([label, points]) => <li key={label} className="flex items-center gap-3 text-sm text-slate-700"><span className={`grid h-6 w-6 place-items-center rounded-full ${Number(points) > 0 ? "bg-teal-50 text-teal-700" : "bg-slate-100 text-slate-400"}`}>{Number(points) > 0 ? <Check size={15}/> : null}</span>{label}</li>)}</ul> : <>
                 <div className="mt-3 h-12" aria-label="Student Index history">
