@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, UserPlus, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Skeleton } from "@/components/design-system";
@@ -10,6 +10,8 @@ type Branch = "muktarpara" | "satpai" | "online";
 export default function AdminStudentCreate() {
   const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const { id: studentId } = useParams();
+  const editing = Boolean(studentId);
   
   // State for all fields
   const [name, setName] = useState("");
@@ -22,9 +24,36 @@ export default function AdminStudentCreate() {
   const [address, setAddress] = useState("");
   
   const [saving, setSaving] = useState(false);
+  const [loadingStudent, setLoadingStudent] = useState(Boolean(studentId));
   const [error, setError] = useState("");
 
-  if (authLoading) return (
+  useEffect(() => {
+    if (!studentId || profile?.role !== "admin") return;
+    let active = true;
+    const loadStudent = async () => {
+      setLoadingStudent(true);
+      setError("");
+      const { data, error: loadError } = await supabase.from("students").select("full_name, phone, guardian_name, guardian_phone, school, ssc_year, branch, address").eq("id", studentId).maybeSingle();
+      if (!active) return;
+      if (loadError || !data) {
+        setError(loadError?.message ?? "Could not find this student.");
+      } else {
+        setName(data.full_name ?? "");
+        setPhone(data.phone ?? "");
+        setGuardianName(data.guardian_name ?? "");
+        setGuardianPhone(data.guardian_phone ?? "");
+        setSchool(data.school ?? "");
+        setSscYear(data.ssc_year == null ? "" : String(data.ssc_year));
+        setBranch((data.branch as Branch | null) ?? "");
+        setAddress(data.address ?? "");
+      }
+      setLoadingStudent(false);
+    };
+    void loadStudent();
+    return () => { active = false; };
+  }, [studentId, profile?.role]);
+
+  if (authLoading || loadingStudent) return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
       <Skeleton className="h-12 w-48 rounded-xl" />
       <Skeleton className="h-[600px] w-full rounded-[2.5rem]" />
@@ -48,31 +77,40 @@ export default function AdminStudentCreate() {
     setSaving(true);
     setError("");
     
-    // Ensure your 'students' table has these columns!
-    const payload = { 
-      full_name: fullName, 
-      phone: studentPhone, 
-      branch, 
-      status: "active",
+    const payload = {
+      full_name: fullName,
+      phone: studentPhone,
+      branch,
       guardian_name: guardianName.trim() || null,
       guardian_phone: guardianPhone.trim() || null,
       school: school.trim() || null,
       ssc_year: sscYear.trim() || null,
-      address: address.trim() || null
+      address: address.trim() || null,
     };
+
+    if (studentId) {
+      const { error: updateError } = await supabase.from("students").update(payload).eq("id", studentId);
+      if (updateError) {
+        setError(updateError.message);
+        setSaving(false);
+        return;
+      }
+      navigate(`/admin/students/${studentId}`, { replace: true });
+      return;
+    }
 
     const { data, error: insertError } = await supabase
       .from("students")
-      .insert(payload)
+      .insert({ ...payload, status: "active" })
       .select("id")
       .single();
-      
+
     if (insertError || !data?.id) {
       setError(insertError?.message ?? "Could not create this student.");
       setSaving(false);
       return;
     }
-    
+
     navigate(`/admin/students/${data.id}`, { replace: true });
   };
 
@@ -81,14 +119,14 @@ export default function AdminStudentCreate() {
       
       {/* Navigation Header */}
       <div className="flex items-center justify-between mb-2">
-        <Link to="/admin/students" className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-sm">
-          <ArrowLeft size={18} strokeWidth={2.5}/> Back to Directory
+        <Link to={studentId ? `/admin/students/${studentId}` : "/admin/students"} className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-sm">
+          <ArrowLeft size={18} strokeWidth={2.5}/> {studentId ? "Back to Student Details" : "Back to Directory"}
         </Link>
       </div>
       
       <div className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Add a Student</h1>
-        <p className="text-xs font-bold text-slate-400 mt-2 uppercase tracking-widest">Create a new student profile</p>
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">{editing ? "Edit Student" : "Add a Student"}</h1>
+        <p className="text-xs font-bold text-slate-400 mt-2 uppercase tracking-widest">{editing ? "Update student profile details" : "Create a new student profile"}</p>
       </div>
 
       {error && (
@@ -212,18 +250,18 @@ export default function AdminStudentCreate() {
             <button 
               type="button" 
               disabled={saving} 
-              onClick={() => navigate("/admin/students")}
+              onClick={() => navigate(studentId ? `/admin/students/${studentId}` : "/admin/students")}
               className="w-full sm:w-auto h-12 px-8 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 shadow-sm"
             >
               Cancel
             </button>
-            <button 
-              type="submit" 
-              disabled={saving} 
+            <button
+              type="submit"
+              disabled={saving || loadingStudent}
               className="w-full sm:w-auto flex items-center justify-center gap-2 h-12 px-8 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-sm font-bold transition-all shadow-md disabled:opacity-50 disabled:shadow-none"
             >
               <UserPlus size={18} strokeWidth={2.5}/>
-              {saving ? "Adding..." : "Add Student"}
+              {saving ? (editing ? "Saving..." : "Adding...") : editing ? "Save Changes" : "Add Student"}
             </button>
           </div>
           
