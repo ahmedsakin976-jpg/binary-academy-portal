@@ -68,54 +68,64 @@
       --sidebar-ring: 174 83% 32%;
     }
     .dark {
-        --page-background: #09090b;
-        --surface: #18181b;
-        --surface-subtle: #27272a;
-        --border: #3f3f46;
-        --border-strong: #52525b;
-        --text-primary: #ffffff;
-        --text-secondary: #d4d4d8;
-        --text-muted: #a1a1aa;
-        --accent-600: #0D9488;
-        --accent-700: #0F766E;
-        --accent-50: #0F766E20;
-        --accent-100: #0F766E15;
-        --accent-ring: rgba(13, 148, 136, 0.4);
-        --overlay-scrim: rgba(0, 0, 0, 0.7);
-        --shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.4);
-        --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.5);
-        --status-success-bg: #052E16;
-        --status-success-text: #34D399;
-        --status-warning-bg: #B4530915;
-        --status-warning-text: #F6E05E;
-        --status-danger-bg: #991B1B;
-        --status-danger-text: #F87171;
-        --status-info-bg: #1E40AF;
-        --status-info-text: #60A5FA;
-        --status-neutral-bg: #27272a;
-        --status-neutral-text: #a1a1aa;
-        --primary: 174 83% 40%;
-        --primary-foreground: 0 0% 100%;
-        --secondary: 210 40% 12%;
-        --secondary-foreground: 0 0% 100%;
-        --muted: 210 40% 16%;
-        --muted-foreground: 215 20% 65%;
-        --accent: 166 100% 80%;
-        --accent-foreground: 175 84% 30%;
-        --destructive: 0 72% 51%;
-        --destructive-foreground: 0 0% 100%;
-        --input: 214 32% 18%;
-        --ring: 174 83% 40%;
-        --radius: 0.5rem;
-        --sidebar-background: #09090b;
-        --sidebar-foreground: #ffffff;
-        --sidebar-primary: 174 83% 40%;
-        --sidebar-primary-foreground: 0 0% 100%;
-        --sidebar-accent: 166 100% 80%;
-        --sidebar-accent-foreground: 175 84% 30%;
-        --sidebar-border: #3f3f46;
-        --sidebar-ring: 174 83% 40%;
-      }
+            --page-background: #020617;
+            --surface: #0f172a;
+            --surface-subtle: #1e293b;
+            --border: #334155;
+            --border-strong: #475569;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-600: #0d9488;
+            --accent-700: #0f766e;
+            --accent-50: rgba(13, 148, 136, 0.12);
+            --accent-100: rgba(13, 148, 136, 0.18);
+            --accent-ring: rgba(45, 212, 191, 0.4);
+            --overlay-scrim: rgba(2, 6, 23, 0.76);
+            --shadow-floating: 0 12px 32px rgba(2, 6, 23, 0.4), 0 0 24px rgba(99, 102, 241, 0.05);
+            --shadow-modal: 0 18px 48px rgba(2, 6, 23, 0.5);
+            --status-success-bg: rgba(16, 185, 129, 0.1);
+            --status-success-text: #34d399;
+            --status-success-border: rgba(52, 211, 153, 0.2);
+            --status-warning-bg: rgba(245, 158, 11, 0.1);
+            --status-warning-text: #fbbf24;
+            --status-warning-border: rgba(251, 191, 36, 0.2);
+            --status-danger-bg: rgba(239, 68, 68, 0.1);
+            --status-danger-text: #f87171;
+            --status-danger-border: rgba(248, 113, 113, 0.2);
+            --status-info-bg: rgba(59, 130, 246, 0.1);
+            --status-info-text: #60a5fa;
+            --status-info-border: rgba(96, 165, 250, 0.2);
+            --status-neutral-bg: rgba(148, 163, 184, 0.1);
+            --status-neutral-text: #cbd5e1;
+            --primary: 174 83% 40%;
+            --primary-foreground: 0 0% 100%;
+            --secondary: 210 40% 12%;
+            --secondary-foreground: 0 0% 100%;
+            --muted: 210 40% 16%;
+            --muted-foreground: 215 20% 65%;
+            --accent: 166 100% 80%;
+            --accent-foreground: 175 84% 30%;
+            --destructive: 0 72% 51%;
+            --destructive-foreground: 0 0% 100%;
+            --input: 214 32% 18%;
+            --ring: 174 83% 40%;
+            --radius: 0.5rem;
+            --background: 222 47% 6%;
+            --foreground: 210 40% 98%;
+            --card: 222 47% 11%;
+            --card-foreground: 210 40% 98%;
+            --popover: 222 47% 11%;
+            --popover-foreground: 210 40% 98%;
+            --sidebar-background: #0f172a;
+            --sidebar-foreground: #f8fafc;
+            --sidebar-primary: 174 83% 40%;
+            --sidebar-primary-foreground: 0 0% 100%;
+            --sidebar-accent: 166 100% 80%;
+            --sidebar-accent-foreground: 175 84% 30%;
+            --sidebar-border: #334155;
+            --sidebar-ring: 174 83% 40%;
+          }
     *, *::before, *::after { border-color: var(--border); }
   html { min-width: 320px; scroll-behavior: smooth; }
   body { min-width: 320px; margin: 0; overflow-x: clip; background: var(--page-background); color: var(--text-primary); font-family: Inter, system-ui, sans-serif; font-size: 14px; font-weight: 400; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
@@ -139,6 +149,12 @@
   .status-danger { background: var(--status-danger-bg); color: var(--status-danger-text); }
   .status-info { background: var(--status-info-bg); color: var(--status-info-text); }
   .status-neutral { background: var(--status-neutral-bg); color: var(--status-neutral-text); }
+  .dark .status-success, .dark .status-warning, .dark .status-danger, .dark .status-info, .dark .status-neutral { border: 1px solid var(--border); }
+  .dark .status-success { border-color: var(--status-success-border); }
+  .dark .status-warning { border-color: var(--status-warning-border); }
+  .dark .status-danger { border-color: var(--status-danger-border); }
+  .dark .status-info { border-color: var(--status-info-border); }
+  .dark .status-neutral { border-color: rgba(148, 163, 184, 0.2); }
   .ds-input { display: block; width: 100%; height: 40px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 0 12px; color: var(--text-primary); font: 400 16px Inter, system-ui, sans-serif; transition: border-color 150ms ease, box-shadow 150ms ease; }
   .ds-input:focus { border-color: var(--accent-600); box-shadow: 0 0 0 3px var(--accent-ring); outline: none; }
   .ds-input[aria-invalid="true"] { border-color: var(--status-danger-text); }

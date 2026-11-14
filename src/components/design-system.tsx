@@ -32,10 +32,10 @@ export function Toggle({ checked, onChange, label, disabled = false }: { checked
 }
 
 export function Card({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={cn("ds-card", className)}>{(title || action) && <header className="mb-4 flex items-center justify-between gap-3"><h2 className="text-[20px] font-semibold text-[var(--text-primary)]">{title}</h2>{action}</header>}{children}</section>;
+  return <section className={cn("ds-card dark:border-white/10 dark:bg-slate-900/80 dark:backdrop-blur-xl", className)}>{(title || action) && <header className="mb-4 flex items-center justify-between gap-3"><h2 className="text-[20px] font-semibold text-[var(--text-primary)]">{title}</h2>{action}</header>}{children}</section>;
 }
 export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral";
-export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) { return <span className={`ds-badge status-${tone}`}>{children}</span>; }
+export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) { return <span className={`ds-badge status-${tone} dark:border dark:border-white/10`}>{children}</span>; }
 export function StatCard({ label, value, helper, tone }: { label: string; value: ReactNode; helper?: string; tone?: BadgeTone }) {
   return <article className="ds-card"><p className="text-[14px] font-medium text-[var(--text-secondary)]">{label}</p><p className="tabular-nums mt-2 text-[28px] font-semibold leading-tight text-[var(--text-primary)]">{value}</p>{helper && <p className={cn("mt-2 text-[12px]", tone ? `status-${tone} inline-flex rounded-full px-2 py-1` : "text-[var(--text-muted)]")}>{helper}</p>}</article>;
 }

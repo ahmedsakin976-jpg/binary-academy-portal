@@ -205,19 +205,19 @@ export default function StudentHome() {
       const upcoming = item.state === "upcoming";
       const underSixHours = !upcoming && new Date(item.closes_at).getTime() - now < 21600000;
       const opens = new Date(item.opens_at).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", weekday: "short", hour: "numeric", minute: "2-digit" });
-      return <article key={`quiz-${item.quiz_id}-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"><div className="min-w-0"><p className={`text-xs font-semibold ${underSixHours ? "text-amber-600" : "text-slate-500"}`}>{upcoming ? `Opens ${opens}` : countdown(item.closes_at, now)}</p><h3 className="mt-1 break-words font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-400">{item.batch}</p></div><Link to={upcoming ? "/student/quizzes" : "/student/quizzes"} className="ds-button ds-button-primary shrink-0">{upcoming ? "View" : item.state === "in_progress" ? "Resume quiz" : "Start quiz"}</Link></article>;
+      return <article key={`quiz-${item.quiz_id}-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl dark:border-white/10 border border-slate-100 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"><div className="min-w-0"><p className={`text-xs font-semibold ${underSixHours ? "text-amber-600" : "text-slate-500"}`}>{upcoming ? `Opens ${opens}` : countdown(item.closes_at, now)}</p><h3 className="mt-1 break-words font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-400">{item.batch}</p></div><Link to={upcoming ? "/student/quizzes" : "/student/quizzes"} className="ds-button ds-button-primary shrink-0">{upcoming ? "View" : item.state === "in_progress" ? "Resume quiz" : "Start quiz"}</Link></article>;
     }
-    if (item.type === "payment_rejected") return <article key={`payment-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-amber-50 p-4"><p className="min-w-0 flex-1 text-sm text-slate-700">A payment of {money(Number(item.amount))} was not accepted. {item.note}</p><Link to="/student/fees" className="ds-button ds-button-secondary shrink-0">Submit again</Link></article>;
+    if (item.type === "payment_rejected") return <article key={`payment-${index}`} className="flex flex-wrap items-center justify-between gap-4 dark:bg-amber-500/10 dark:border-amber-500/20 rounded-2xl bg-amber-50 p-4"><p className="min-w-0 flex-1 text-sm text-slate-700">A payment of {money(Number(item.amount))} was not accepted. {item.note}</p><Link to="/student/fees" className="ds-button ds-button-secondary shrink-0">Submit again</Link></article>;
     if (item.type === "result") return <article key={`result-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4"><div><p className="text-xs font-medium uppercase tracking-wider text-slate-400">New result</p><h3 className="mt-1 font-semibold text-slate-900">{item.title}, {Number(item.percent)}%</h3><p className="mt-1 text-xs text-slate-400">{dateDhaka(item.exam_date)}</p></div><Link to="/student/results" className="ds-button ds-button-secondary shrink-0">View result</Link></article>;
     return <article key={`material-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4"><div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wider text-slate-400">New material: {item.title}</p><p className="mt-1 text-xs text-slate-400">{relativeAdded(item.created_at, now)} · {item.batch}</p></div><Link to="/student/materials" className="ds-button ds-button-secondary shrink-0">Open</Link></article>;
   };
 
-  const cardClass = "!rounded-3xl !border-0 !bg-white !shadow-sm p-5 md:p-7";
+  const cardClass = "!rounded-3xl !border-0 !bg-white !shadow-sm p-5 md:p-7 dark:!bg-slate-900/80 dark:!border-white/10 dark:!backdrop-blur-xl";
   const quizProgress = indexData?.quiz;
   const attendanceProgress = indexData?.attendance;
   const feePercent = feeData && Number(feeData.payable) > 0 ? Math.max(0, Math.min(100, Number(feeData.paid) / Number(feeData.payable) * 100)) : 0;
 
-  return <main className="-mx-4 min-h-screen bg-[#F8FAFC] pb-24 md:-mx-8 md:-mt-8">
+  return <main className="-mx-4 min-h-screen dark:bg-slate-950 bg-[#F8FAFC] pb-24 md:-mx-8 md:-mt-8">
     <header className="rounded-b-[2.5rem] bg-gradient-to-br from-teal-600 via-teal-700 to-emerald-800 px-5 pb-14 pt-[76px] text-white md:px-8 md:pb-16 md:pt-12">
       <div className="mx-auto flex max-w-6xl items-start justify-between gap-4">
         <div className="min-w-0">
@@ -233,7 +233,7 @@ export default function StudentHome() {
     <div className="relative z-10 mx-auto -mt-8 max-w-6xl space-y-5 px-4 md:px-6">
       {home.error && <SectionFailure message={home.error} retry={() => void loadHome()}/>}
 
-      <section className="grid grid-cols-2 divide-x divide-slate-100 rounded-3xl bg-white p-4 shadow-lg shadow-teal-900/10 sm:p-6">
+      <section className="grid grid-cols-2 divide-x divide-slate-100 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-3xl bg-white p-4 shadow-lg shadow-teal-900/10 sm:p-6">
         <div className="flex min-w-0 items-center gap-3 px-1 py-1 sm:gap-4 sm:px-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 sm:h-14 sm:w-14"><BookOpenCheck size={23}/></span>
           <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:text-xs">Quiz score</p>{home.loading ? <Skeleton className="mt-2 h-8 w-20"/> : home.error ? <p className="mt-1 text-xs text-slate-400">Unavailable</p> : <p className="mt-0.5 tabular-nums text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{quizProgress == null ? "—" : `${Number(quizProgress).toFixed(0)}%`}</p>}</div>
@@ -265,10 +265,10 @@ export default function StudentHome() {
       </Card>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4">
-        <Link to="/student/quizzes" className="group flex min-h-32 items-center justify-between gap-3 rounded-3xl bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-teal-50/70 hover:shadow-lg active:scale-[0.98] sm:p-6">
+        <Link to="/student/quizzes" className="group flex min-h-32 items-center justify-between gap-3 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-3xl bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-teal-50/70 hover:shadow-lg active:scale-[0.98] sm:p-6">
           <span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-700 transition-colors group-hover:bg-white"><BookOpenCheck size={22}/></span><span className="min-w-0"><span className="block text-sm font-semibold text-slate-900 sm:text-base">Quizzes</span><span className="mt-1 block text-xs text-slate-400">Practice and progress</span></span></span><ChevronRight size={19} className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-1"/>
         </Link>
-        <Link to="/student/materials" className="group flex min-h-32 items-center justify-between gap-3 rounded-3xl bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-indigo-50/70 hover:shadow-lg active:scale-[0.98] sm:p-6">
+        <Link to="/student/materials" className="group flex min-h-32 items-center justify-between gap-3 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-3xl bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-indigo-50/70 hover:shadow-lg active:scale-[0.98] sm:p-6">
           <span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 transition-colors group-hover:bg-white"><FolderOpen size={22}/></span><span className="min-w-0"><span className="block text-sm font-semibold text-slate-900 sm:text-base">Materials</span><span className="mt-1 block text-xs text-slate-400">Your learning resources</span></span></span><ChevronRight size={19} className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-1"/>
         </Link>
       </section>
@@ -279,7 +279,7 @@ export default function StudentHome() {
             {home.loading ? <DashboardSkeleton className="h-32"/> : home.error ? <SectionFailure message="Could not load your upcoming activity." retry={() => void loadHome()}/> : visibleNext.length === 0 ? <EmptyState title="You are all caught up" help="Check your quizzes and class materials for what comes next." icon={Check}/> : <div className="space-y-3">{visibleNext.map(renderNextItem)}{nextItems.length > 3 && <Button variant="ghost" onClick={() => setShowMore(value => !value)}>{showMore ? "Show less" : `Show more (${nextItems.length - 3})`}</Button>}</div>}
           </Card>
 
-          <Card className="!rounded-3xl !border !border-slate-100 !bg-white !p-5 !shadow-sm transition-shadow hover:!shadow-md md:!p-7">
+          <Card className="!rounded-3xl !border !border-slate-100 !bg-white !p-5 !shadow-sm transition-shadow hover:!shadow-md md:!p-7 dark:!border-white/10 dark:!bg-slate-900/80 dark:!backdrop-blur-xl">
             {home.loading ? <DashboardSkeleton className="h-72"/> : home.error || !indexData ? <SectionFailure message={home.error || "Progress data unavailable."} retry={() => void loadHome()}/> : <>
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -301,7 +301,7 @@ export default function StudentHome() {
               <div className="mt-5 flex items-start gap-3 rounded-2xl border border-blue-100/50 bg-blue-50/50 p-3.5"><Sparkles size={17} className="mt-0.5 shrink-0 text-blue-500"/><div><p className="text-sm font-medium text-blue-900">{focusTip}</p><p className="mt-1 text-[10px] font-semibold text-blue-600/70">Based on {Number(indexData.exam_count)} exams, {Number(indexData.quiz_taken)} quizzes and {Number(indexData.attendance_days)} class days</p></div></div>
             </>}</Card>
 
-          <Card className="relative isolate overflow-hidden !rounded-[2rem] !border !border-slate-700/50 !bg-gradient-to-br !from-slate-900 !to-slate-800 !p-6 !text-white !shadow-xl md:!p-7">
+          <Card className="relative isolate overflow-hidden !rounded-[2rem] !border !border-slate-700/50 !bg-gradient-to-br !from-slate-900 !to-slate-800 !p-6 !text-white !shadow-xl md:!p-7 dark:!border-white/10 dark:!from-slate-900 dark:!to-indigo-950/20">
             <Zap size={180} className="pointer-events-none absolute right-0 top-0 z-0 rotate-12 text-white/[0.035]" fill="currentColor"/>
             <div className="relative z-10">
             {home.loading ? <DashboardSkeleton className="h-40 !bg-white/10"/> : home.error || !pointData ? <SectionFailure message={home.error || "Points data unavailable."} retry={() => void loadHome()}/> : <>

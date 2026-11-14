@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { ThemeProvider } from "@/components/ThemeContext";
 import RoleDashboard from "@/components/RoleDashboard";
 import AppShell from "@/components/AppShell";
 import AdminStudents from "@/pages/AdminStudents";
@@ -62,8 +63,9 @@ const App = () => (
       <Sonner position="top-right" theme="light" />
       <BrowserRouter>
         <AuthProvider>
-          <AppShell>
-          <ForcedPasswordGate>
+          <ThemeProvider>
+            <AppShell>
+            <ForcedPasswordGate>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
             <Route path="/change-password" element={<ChangePassword />} />
@@ -119,11 +121,12 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
           </ForcedPasswordGate>
-          </AppShell>
-        </AuthProvider>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
+                      </AppShell>
+                    </ThemeProvider>
+                  </AuthProvider>
+                </BrowserRouter>
+              </TooltipProvider>
+            </QueryClientProvider>
+          );
 
 export default App;

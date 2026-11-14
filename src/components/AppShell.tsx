@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { Moon, Sun } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import AdminNavigation from "@/components/AdminNavigation";
 import StaffNavigation from "@/components/StaffNavigation";
 import StudentNavigation from "@/components/StudentNavigation";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavigationGuardContext } from "@/components/NavigationGuardContext";
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -20,11 +20,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const isQuizPlayer = pathname.startsWith("/student/quizzes/play/");
 
   return <NavigationGuardContext.Provider value={registerNavigationGuard}>
-    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student bg-[#f8fafc]" : ""}`}>
+    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student" : ""}`}>
       {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
       {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
       {isStudent && !isQuizPlayer && <StudentNavigation/>}
-      <main className={`app-shell-main ${isStudent ? "bg-[#f8fafc] pt-0 pb-24 md:pb-8" : ""}`}><div className={`app-shell-content ${isStudent ? "animate-in fade-in duration-300" : ""}`}>{children}</div></main>
+      <main className={`app-shell-main ${isStudent ? "bg-[var(--page-background)] pt-0 pb-24 md:pb-8" : ""}`}><div className={`app-shell-content ${isStudent ? "animate-in fade-in duration-300" : ""}`}>{children}</div></main>
     </div>
   </NavigationGuardContext.Provider>;
 }

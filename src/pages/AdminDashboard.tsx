@@ -95,7 +95,7 @@ export default function AdminDashboard() {
   const payableTotal = Number(stats?.payable_total ?? 0);
   const paidTotal = Number(stats?.paid_total ?? 0);
 
-  const attentionChips: AttentionChip[] = [
+  const attentionChips = ([
     { label: "payments to approve", count: pendingPayments, href: "/admin/payments", tone: "amber", icon: <CreditCard size={14} /> },
     { label: "dues 30+ days old", count: Number(attention?.dues_30_plus ?? 0), href: "/admin/dues", tone: "danger", icon: <Calendar size={14} /> },
     { label: "follow-ups due", count: attentionCount ?? 0, href: "/admin/student-index", tone: "amber", icon: <LayoutList size={14} /> },
@@ -104,32 +104,32 @@ export default function AdminDashboard() {
     { label: "without a login", count: Number(attention?.no_login ?? 0), href: "/admin/students", tone: "neutral", icon: <Users size={14} /> },
     { label: "password not changed", count: Number(attention?.password_not_changed ?? 0), href: "/admin/students", tone: "neutral", icon: <X size={14} /> },
     { label: "unenrolled students", count: Number(attention?.unenrolled ?? 0), href: "/admin/students", tone: "neutral", icon: <GraduationCap size={14} /> },
-  ].filter(c => c.count > 0);
+  ] satisfies AttentionChip[]).filter(c => c.count > 0);
 
   const tabs = [{ value: "overview", label: "Overview" }, { value: "finance", label: "Finance" }, { value: "students", label: "Students" }, { value: "academics", label: "Academics" }];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-24 overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50/50 pb-24 overflow-x-hidden dark:bg-slate-950">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 md:px-8 md:py-10">
         
         {/* Modern Header */}
-        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 bg-white p-6 sm:p-8 rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
               {greeting()}, {firstName}
             </h1>
-            <p className="flex items-center gap-2 mt-2 text-xs font-bold uppercase tracking-widest text-slate-400">
+            <p className="flex items-center gap-2 mt-2 text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
               <Activity size={14} /> {formatDateDhaka(now.toISOString())} · Synced {updatedAgo}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => void fetchOverview()} className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition-colors shadow-sm" title="Refresh">
+            <button onClick={() => void fetchOverview()} className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition-colors shadow-sm" title="Refresh">
               <RefreshCw size={18} strokeWidth={2.5} />
             </button>
-            <select value={branch ?? ""} onChange={(e) => setBranch(e.target.value as Branch | null)} className="h-12 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500 cursor-pointer">
+            <select value={branch ?? ""} onChange={(e) => setBranch(e.target.value as Branch | null)} className="h-12 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 px-4 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 cursor-pointer">
               {BRANCHES.map(b => <option key={String(b.value)} value={b.value ?? ""}>{b.label}</option>)}
             </select>
-            <select value={month ?? ""} onChange={(e) => setMonth(e.target.value || null)} className="h-12 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500 cursor-pointer">
+            <select value={month ?? ""} onChange={(e) => setMonth(e.target.value || null)} className="h-12 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 px-4 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 cursor-pointer">
               {MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </div>
@@ -145,18 +145,18 @@ export default function AdminDashboard() {
         {/* Action Center (Urgent Chips) */}
         {attentionChips.length > 0 && (
           <section className="flex items-center gap-3 overflow-x-auto pb-4 pt-2 scrollbar-hide snap-x">
-            <div className="shrink-0 snap-start text-xs font-black uppercase tracking-widest text-slate-400 mr-2 flex items-center gap-2">
+            <div className="shrink-0 snap-start text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mr-2 flex items-center gap-2">
                Action Center <ArrowRight size={14}/>
             </div>
             {attentionChips.slice(0, 8).map((chip, idx) => {
               const toneStyles = {
-                amber: "bg-amber-50/80 border-amber-200 text-amber-800 hover:bg-amber-100 shadow-amber-500/10",
-                danger: "bg-red-50/80 border-red-200 text-red-800 hover:bg-red-100 shadow-red-500/10",
-                neutral: "bg-slate-50/80 border-slate-200 text-slate-700 hover:bg-slate-100 shadow-slate-500/5",
+                amber: "bg-amber-50/80 border-amber-200 text-amber-800 hover:bg-amber-100 shadow-amber-500/10 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-300 dark:hover:bg-amber-500/15",
+                danger: "bg-red-50/80 border-red-200 text-red-800 hover:bg-red-100 shadow-red-500/10 dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-300 dark:hover:bg-red-500/15",
+                neutral: "bg-slate-50 dark:bg-slate-800/70/80 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-100 shadow-slate-500/5",
               };
               return (
                 <Link key={idx} to={chip.href} className={`shrink-0 snap-start inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-bold transition-all shadow-sm ${toneStyles[chip.tone]}`}>
-                  <span className={chip.tone === 'amber' ? 'text-amber-500' : chip.tone === 'danger' ? 'text-red-500' : 'text-slate-400'}>{chip.icon}</span>
+                  <span className={chip.tone === 'amber' ? 'text-amber-500' : chip.tone === 'danger' ? 'text-red-500' : 'text-slate-400 dark:text-slate-500'}>{chip.icon}</span>
                   <span className="tabular-nums text-sm font-black">{chip.count}</span> {chip.label}
                 </Link>
               )
@@ -171,7 +171,7 @@ export default function AdminDashboard() {
               key={t.value} type="button" role="tab" aria-selected={tab === t.value}
               onClick={() => { setTab(t.value as Tab); window.location.hash = t.value; }}
               className={`min-h-12 px-6 rounded-2xl text-sm font-black transition-all ${
-                tab === t.value ? "bg-slate-900 text-white shadow-md" : "bg-white text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                tab === t.value ? "bg-slate-900 text-white shadow-md dark:bg-indigo-600 dark:shadow-indigo-500/10" : "bg-white dark:bg-slate-900/80 text-slate-500 dark:text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:bg-slate-800/70 hover:text-slate-900 dark:text-white"
               }`}
             >
               {t.label}
@@ -185,51 +185,51 @@ export default function AdminDashboard() {
             {/* KPI Grid (Executive Level) */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all">
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-blue-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-blue-50 text-blue-600 shadow-inner"><Users size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Total Active</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Total Active</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900">{error ? "—" : activeStudents.toLocaleString()}</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500">Currently enrolled students</p>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : activeStudents.toLocaleString()}</p>
+                  <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">Currently enrolled students</p>
                 </div>
               </article>
 
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all">
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-indigo-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-indigo-50 text-indigo-600 shadow-inner"><UserPlus size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">New This Month</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">New This Month</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900">{error ? "—" : newStudents.toLocaleString()}</p>
-                  <p className={`mt-1 text-xs font-bold ${newStudentsDelta >= 0 ? 'text-indigo-500' : 'text-slate-500'}`}>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : newStudents.toLocaleString()}</p>
+                  <p className={`mt-1 text-xs font-bold ${newStudentsDelta >= 0 ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400 dark:text-slate-500'}`}>
                     {error ? "Data unavailable" : `${newStudentsDelta >= 0 ? "+" : ""}${newStudentsDelta} vs last month`}
                   </p>
                 </div>
               </article>
 
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all">
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-emerald-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-emerald-50 text-emerald-600 shadow-inner"><Wallet size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Collected Month</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Collected Month</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900">{error ? "—" : formatMoney(collected)}</p>
-                  <p className={`mt-1 text-xs font-bold ${collectedDelta && collectedDelta >= 0 ? 'text-emerald-500' : 'text-slate-500'}`}>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : formatMoney(collected)}</p>
+                  <p className={`mt-1 text-xs font-bold ${collectedDelta && collectedDelta >= 0 ? 'text-emerald-500' : 'text-slate-500 dark:text-slate-400 dark:text-slate-500'}`}>
                     {error || collectedDelta === null ? "First collections" : `${collectedDelta >= 0 ? "+" : ""}${collectedDelta.toFixed(0)}% vs last month`}
                   </p>
                 </div>
               </article>
 
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl hover:-translate-y-1 hover:border-red-200 transition-all">
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 hover:border-red-200 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-red-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-red-50 text-red-600 shadow-inner"><AlertCircle size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Total Due</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Total Due</span>
                 </div>
                 <div className="relative z-10">
                   <p className="text-4xl font-black text-red-600">{error ? "—" : formatMoney(totalDue)}</p>
@@ -237,29 +237,29 @@ export default function AdminDashboard() {
                 </div>
               </article>
 
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl hover:-translate-y-1 hover:border-amber-200 transition-all">
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 hover:border-amber-200 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-amber-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-amber-50 text-amber-600 shadow-inner"><Activity size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Students W/ Due</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Students W/ Due</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900">{error ? "—" : studentsWithDue.toLocaleString()}</p>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : studentsWithDue.toLocaleString()}</p>
                   <Link to="/admin/dues" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-amber-600 hover:text-amber-700">
                     View full list <ArrowRight size={14} strokeWidth={2.5} />
                   </Link>
                 </div>
               </article>
 
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl hover:-translate-y-1 transition-all">
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-sky-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-sky-50 text-sky-600 shadow-inner"><Clock size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pending Approvals</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Pending Approvals</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900">{error ? "—" : formatMoney(pendingAmount)}</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500">{error ? "Data unavailable" : `${pendingPayments} payments to approve`}</p>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : formatMoney(pendingAmount)}</p>
+                  <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">{error ? "Data unavailable" : `${pendingPayments} payments to approve`}</p>
                 </div>
               </article>
 
@@ -267,10 +267,10 @@ export default function AdminDashboard() {
 
             {/* Financial Charts */}
             <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-              <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
+              <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
                  <div className="mb-6">
-                   <h2 className="text-xl font-black text-slate-900">Revenue Collection</h2>
-                   <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
+                   <h2 className="text-xl font-black text-slate-900 dark:text-white">Revenue Collection</h2>
+                   <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">
                      {collectedDelta === null ? "No collections recorded yet this month" : collectedDelta >= 0 ? `Up ${collectedDelta.toFixed(0)}% on last month` : `Down ${Math.abs(collectedDelta).toFixed(0)}% on last month`}
                    </p>
                  </div>
@@ -279,13 +279,13 @@ export default function AdminDashboard() {
                  </div>
               </div>
 
-              <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8 flex flex-col items-center">
+              <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8 flex flex-col items-center">
                  <div className="mb-4 w-full">
-                   <h2 className="text-xl font-black text-slate-900">Fees Collected</h2>
-                   <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Current Month Status</p>
+                   <h2 className="text-xl font-black text-slate-900 dark:text-white">Fees Collected</h2>
+                   <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Current Month Status</p>
                  </div>
                  {collectionRate == null ? (
-                   <div className="flex-1 flex items-center justify-center w-full bg-slate-50 rounded-2xl"><EmptyState title="No active fees yet" help="There are no payable fees to show a collection rate." /></div>
+                   <div className="flex-1 flex items-center justify-center w-full bg-slate-50 dark:bg-slate-800/70 rounded-2xl"><EmptyState title="No active fees yet" help="There are no payable fees to show a collection rate." /></div>
                  ) : (
                    <div className="relative h-[260px] w-full flex flex-col items-center justify-center">
                      <DonutChart
@@ -304,13 +304,13 @@ export default function AdminDashboard() {
             {/* Operational Lists & Quick Actions */}
             <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
               
-              <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
-                <div className="bg-slate-50/50 p-6 sm:p-8 border-b border-slate-100 flex items-center justify-between">
+              <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
+                <div className="bg-slate-50 dark:bg-slate-800/70/50 p-6 sm:p-8 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
                   <div>
-                    <h2 className="text-xl font-black text-slate-900">Top Dues</h2>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Highest outstanding balances</p>
+                    <h2 className="text-xl font-black text-slate-900 dark:text-white">Top Dues</h2>
+                    <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Highest outstanding balances</p>
                   </div>
-                  <Link to="/admin/dues" className="h-10 w-10 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-blue-600 transition-colors shadow-sm"><ArrowRight size={18} strokeWidth={2.5}/></Link>
+                  <Link to="/admin/dues" className="h-10 w-10 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:bg-slate-800/70 hover:text-blue-600 transition-colors shadow-sm"><ArrowRight size={18} strokeWidth={2.5}/></Link>
                 </div>
                 
                 <div className="p-4 flex-1">
@@ -319,24 +319,24 @@ export default function AdminDashboard() {
                   ) : (
                     <div className="space-y-2">
                       {topDues.map(row => (
-                        <div key={row.student_id} className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-white hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-all">
+                        <div key={row.student_id} className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:bg-slate-800/70 border border-transparent hover:border-slate-100 dark:border-white/10 transition-all">
                           <div className="min-w-0">
-                            <Link to={`/admin/students?student=${encodeURIComponent(row.student_id)}`} className="text-sm font-bold text-slate-900 hover:text-blue-600 truncate block">
+                            <Link to={`/admin/students?student=${encodeURIComponent(row.student_id)}`} className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 truncate block">
                               {row.name}
                             </Link>
-                            <p className="text-[11px] font-bold text-slate-500 mt-0.5 truncate">{row.course} · {row.batch}</p>
+                            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5 truncate">{row.course} · {row.batch}</p>
                           </div>
                           
                           <div className="flex items-center gap-3 shrink-0">
                             <div className="text-right">
-                              <p className={`text-sm font-black ${row.days_since >= 60 ? "text-red-600" : row.days_since >= 30 ? "text-amber-600" : "text-slate-700"}`}>
+                              <p className={`text-sm font-black ${row.days_since >= 60 ? "text-red-600" : row.days_since >= 30 ? "text-amber-600" : "text-slate-700 dark:text-slate-200"}`}>
                                 {formatMoney(row.due)}
                               </p>
-                              <p className="text-[10px] font-bold text-slate-400">{row.days_since} days old</p>
+                              <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{row.days_since} days old</p>
                             </div>
                             <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <a href={`tel:${row.guardian_phone || row.phone}`} className="h-8 w-8 bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-600 rounded-lg flex items-center justify-center transition-colors" title="Call"><Phone size={14} strokeWidth={2.5}/></a>
-                              <a href={`https://wa.me/88${(row.phone || "").replace(/\D/g, "")}?text=Reminder`} target="_blank" rel="noopener noreferrer" className="h-8 w-8 bg-slate-100 hover:bg-emerald-100 text-slate-500 hover:text-emerald-600 rounded-lg flex items-center justify-center transition-colors" title="WhatsApp"><MessageSquare size={14} strokeWidth={2.5}/></a>
+                              <a href={`tel:${row.guardian_phone || row.phone}`} className="h-8 w-8 bg-slate-100 hover:bg-blue-100 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-blue-600 rounded-lg flex items-center justify-center transition-colors" title="Call"><Phone size={14} strokeWidth={2.5}/></a>
+                              <a href={`https://wa.me/88${(row.phone || "").replace(/\D/g, "")}?text=Reminder`} target="_blank" rel="noopener noreferrer" className="h-8 w-8 bg-slate-100 hover:bg-emerald-100 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-emerald-600 rounded-lg flex items-center justify-center transition-colors" title="WhatsApp"><MessageSquare size={14} strokeWidth={2.5}/></a>
                             </div>
                           </div>
                         </div>
@@ -347,22 +347,22 @@ export default function AdminDashboard() {
               </div>
 
               <div className="space-y-6 flex flex-col">
-                <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
-                  <div className="bg-slate-50/50 p-6 border-b border-slate-100">
-                    <h2 className="text-xl font-black text-slate-900">Today</h2>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Schedule & Deadlines</p>
+                <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
+                  <div className="bg-slate-50 dark:bg-slate-800/70/50 p-6 border-b border-slate-100 dark:border-white/10">
+                    <h2 className="text-xl font-black text-slate-900 dark:text-white">Today</h2>
+                    <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Schedule & Deadlines</p>
                   </div>
                   <div className="p-4 sm:p-6">
                     {todayData?.sessions_today.length ? (
                       <div className="space-y-3">
                         {todayData.sessions_today.map(s => (
-                          <div key={s.batch_id} className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 bg-slate-50">
+                          <div key={s.batch_id} className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70">
                             <div className="min-w-0">
-                              <p className="text-sm font-bold text-slate-900">{s.batch}</p>
-                              <p className="text-[11px] font-bold text-slate-500">{formatTimeDhaka(s.starts_at)} · {s.platform}</p>
+                              <p className="text-sm font-bold text-slate-900 dark:text-white">{s.batch}</p>
+                              <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">{formatTimeDhaka(s.starts_at)} · {s.platform}</p>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${s.attendance_marked ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${s.attendance_marked ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20" : "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"}`}>
                                 {s.attendance_marked ? "Marked" : "Unmarked"}
                               </span>
                               {!s.attendance_marked && (
@@ -373,20 +373,20 @@ export default function AdminDashboard() {
                         ))}
                       </div>
                     ) : (
-                      <div className="py-6 flex justify-center"><p className="text-sm font-bold text-slate-500">No classes scheduled today.</p></div>
+                      <div className="py-6 flex justify-center"><p className="text-sm font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">No classes scheduled today.</p></div>
                     )}
                     
                     {todayData?.open_quizzes.length ? (
-                      <div className="mt-6 border-t border-slate-100 pt-6">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Open Quizzes</p>
+                      <div className="mt-6 border-t border-slate-100 dark:border-white/10 pt-6">
+                        <p className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Open Quizzes</p>
                         <div className="space-y-3">
                           {todayData.open_quizzes.map(q => (
-                            <div key={q.title} className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm">
+                            <div key={q.title} className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 dark:border-white/10 bg-white dark:bg-slate-900/80 shadow-sm">
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-slate-900">{q.title}</p>
-                                <p className="text-[11px] font-bold text-slate-500">{q.batch} · {q.taken} of {q.eligible} taken</p>
+                                <p className="text-sm font-bold text-slate-900 dark:text-white">{q.title}</p>
+                                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">{q.batch} · {q.taken} of {q.eligible} taken</p>
                               </div>
-                              <span className="text-xs font-black text-slate-600">{new Date(q.closes_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</span>
+                              <span className="text-xs font-black text-slate-600 dark:text-slate-300">{new Date(q.closes_at).toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</span>
                             </div>
                           ))}
                         </div>
@@ -395,24 +395,24 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
-                  <h2 className="text-xl font-black text-slate-900 mb-6">Quick Actions</h2>
+                <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white mb-6">Quick Actions</h2>
                   <div className="grid grid-cols-2 gap-3">
-                    <Link to="/admin/students" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-4 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-all shadow-sm">
-                      <Users size={24} strokeWidth={2.5} className="text-slate-400 group-hover:text-blue-500" />
-                      <span className="text-xs font-bold text-slate-700 group-hover:text-blue-700">Add Student</span>
+                    <Link to="/admin/students" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 p-4 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-all shadow-sm">
+                      <Users size={24} strokeWidth={2.5} className="text-slate-400 dark:text-slate-500 group-hover:text-blue-500" />
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200 group-hover:text-blue-700">Add Student</span>
                     </Link>
-                    <Link to="/admin/payments" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-4 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-600 transition-all shadow-sm">
-                      <CreditCard size={24} strokeWidth={2.5} className="text-slate-400 group-hover:text-emerald-500" />
-                      <span className="text-xs font-bold text-slate-700 group-hover:text-emerald-700">Record Payment</span>
+                    <Link to="/admin/payments" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 p-4 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-600 transition-all shadow-sm">
+                      <CreditCard size={24} strokeWidth={2.5} className="text-slate-400 dark:text-slate-500 group-hover:text-emerald-500" />
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200 group-hover:text-emerald-700">Record Payment</span>
                     </Link>
-                    <Link to="/admin/quizzes" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-4 hover:bg-purple-50 hover:border-purple-200 hover:text-purple-600 transition-all shadow-sm">
-                      <GraduationCap size={24} strokeWidth={2.5} className="text-slate-400 group-hover:text-purple-500" />
-                      <span className="text-xs font-bold text-slate-700 group-hover:text-purple-700">Create Quiz</span>
+                    <Link to="/admin/quizzes" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 p-4 hover:bg-purple-50 hover:border-purple-200 hover:text-purple-600 transition-all shadow-sm">
+                      <GraduationCap size={24} strokeWidth={2.5} className="text-slate-400 dark:text-slate-500 group-hover:text-purple-500" />
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200 group-hover:text-purple-700">Create Quiz</span>
                     </Link>
-                    <Link to="/admin/attendance" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-4 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-600 transition-all shadow-sm">
-                      <Calendar size={24} strokeWidth={2.5} className="text-slate-400 group-hover:text-amber-500" />
-                      <span className="text-xs font-bold text-slate-700 group-hover:text-amber-700">Attendance</span>
+                    <Link to="/admin/attendance" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 p-4 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-600 transition-all shadow-sm">
+                      <Calendar size={24} strokeWidth={2.5} className="text-slate-400 dark:text-slate-500 group-hover:text-amber-500" />
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200 group-hover:text-amber-700">Attendance</span>
                     </Link>
                   </div>
                 </div>
@@ -421,10 +421,10 @@ export default function AdminDashboard() {
             </section>
             
             {/* Recent Activity Full Width Row */}
-            <section className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
-                <div className="bg-slate-50/50 p-6 sm:p-8 border-b border-slate-100">
-                  <h2 className="text-xl font-black text-slate-900">Recent Activity</h2>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Live Feed</p>
+            <section className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
+                <div className="bg-slate-50 dark:bg-slate-800/70/50 p-6 sm:p-8 border-b border-slate-100 dark:border-white/10">
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white">Recent Activity</h2>
+                  <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Live Feed</p>
                 </div>
                 
                 <div className="p-4 sm:p-6">
@@ -433,7 +433,7 @@ export default function AdminDashboard() {
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                       {recentActivity.slice(0, 6).map(item => (
-                        <div key={`${item.type}-${item.at}`} className="flex items-start gap-4 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm">
+                        <div key={`${item.type}-${item.at}`} className="flex items-start gap-4 p-4 rounded-2xl border border-slate-100 dark:border-white/10 bg-white dark:bg-slate-900/80 shadow-sm">
                           <div className={`mt-0.5 h-10 w-10 shrink-0 rounded-full flex items-center justify-center border-2 border-white shadow-sm ${
                             item.type.includes("approved") ? "bg-emerald-100 text-emerald-600" :
                             item.type.includes("pending") ? "bg-amber-100 text-amber-600" :
@@ -442,13 +442,13 @@ export default function AdminDashboard() {
                             {item.type.includes("payment") ? <Wallet size={16} strokeWidth={2.5}/> : item.type.includes("inquiry") ? <HelpCircle size={16} strokeWidth={2.5}/> : <Users size={16} strokeWidth={2.5}/>}
                           </div>
                           <div>
-                            <p className="text-sm font-bold text-slate-800 leading-tight">
+                            <p className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight">
                               {item.type === "payment_approved" && `Payment of ${formatMoney(item.amount ?? 0)} approved for ${item.who}`}
                               {item.type === "payment_pending" && `Payment of ${formatMoney(item.amount ?? 0)} submitted by ${item.who}`}
                               {item.type === "inquiry" && `New application from ${item.who}`}
                               {item.type === "student_added" && `Student added: ${item.who}`}
                             </p>
-                            <p className="text-xs font-bold text-slate-400 mt-1">{relativeTime(item.at)}</p>
+                            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">{relativeTime(item.at)}</p>
                           </div>
                         </div>
                       ))}
@@ -470,7 +470,7 @@ export default function AdminDashboard() {
 function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: FinanceData | null; loading: boolean; error: string; onRetry: () => void; branch: Branch | null; month: string | null; }) {
   if (loading) return <div className="mx-auto max-w-7xl space-y-6"><Skeleton className="h-12 w-48 rounded-xl" /><div className="grid grid-cols-2 gap-6 md:grid-cols-3">{[0, 1, 2, 3].map(item => <Skeleton key={item} className="h-64 rounded-[2rem]" />)}</div><Skeleton className="h-96 w-full rounded-[2.5rem]" /></div>;
   if (error) return <div role="alert" className="flex items-center justify-between rounded-2xl bg-red-50 p-4 border border-red-100 shadow-sm"><span className="flex items-center gap-2 text-sm font-bold text-red-700"><AlertCircle size={20} /> {error}</span><Button variant="ghost" onClick={() => void onRetry()} className="hover:bg-red-100 text-red-800">Retry</Button></div>;
-  if (!data) return <div className="py-24 bg-white rounded-[3rem] border border-slate-100 shadow-sm flex justify-center"><EmptyState title="No finance data" help="Select a month to view finance details." /></div>;
+  if (!data) return <div className="py-24 bg-white dark:bg-slate-900/80 rounded-[3rem] border border-slate-100 dark:border-white/10 shadow-sm flex justify-center"><EmptyState title="No finance data" help="Select a month to view finance details." /></div>;
 
   const ageingByBucket: Record<string, { students: number; amount: number }> = {};
   for (const row of data.due_ageing) ageingByBucket[row.bucket] = row;
@@ -487,10 +487,10 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
     <div className="space-y-8 animate-in fade-in duration-300">
       
       <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
+        <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
           <div className="mb-6">
-            <h2 className="text-xl font-black text-slate-900">Dues by Age</h2>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">61+ days: {formatMoney(age61.amount)}</p>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">Dues by Age</h2>
+            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">61+ days: {formatMoney(age61.amount)}</p>
           </div>
           <div className="relative h-[240px] w-full">
             <HorizontalBars
@@ -504,15 +504,15 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
           </div>
         </div>
 
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8 flex flex-col items-center">
+        <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8 flex flex-col items-center">
           <div className="mb-4 w-full">
-            <h2 className="text-xl font-black text-slate-900">Payment Methods</h2>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">Payment Methods</h2>
+            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">
               {totalPaymentAmount === 0 ? "No approved payments this month" : `Top method: ${topMethod.method.toUpperCase()}`}
             </p>
           </div>
           {totalPaymentAmount === 0 ? (
-            <div className="flex-1 flex items-center justify-center w-full bg-slate-50 rounded-2xl"><EmptyState title="No payments yet" help="Approved payments will appear here." /></div>
+            <div className="flex-1 flex items-center justify-center w-full bg-slate-50 dark:bg-slate-800/70 rounded-2xl"><EmptyState title="No payments yet" help="Approved payments will appear here." /></div>
           ) : (
             <div className="w-full flex flex-col gap-6">
               <div className="relative h-[220px] w-full flex justify-center">
@@ -528,10 +528,10 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {paymentMethods.map(m => (
-                  <div key={m.method} className="flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-100 bg-slate-50 text-center">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">{m.method}</span>
-                    <span className="text-sm font-black text-slate-900">{formatMoney(m.amount)}</span>
-                    <span className="text-[10px] font-bold text-slate-400 mt-0.5">{m.count} txns</span>
+                  <div key={m.method} className="flex flex-col items-center justify-center p-3 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 text-center">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">{m.method}</span>
+                    <span className="text-sm font-black text-slate-900 dark:text-white">{formatMoney(m.amount)}</span>
+                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5">{m.count} txns</span>
                   </div>
                 ))}
               </div>
@@ -541,10 +541,10 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
       </section>
 
       <section className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
+        <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
           <div className="mb-6">
-            <h2 className="text-xl font-black text-slate-900">Revenue by Course</h2>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Collected & Due ({month ?? "current month"})</p>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">Revenue by Course</h2>
+            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Collected & Due ({month ?? "current month"})</p>
           </div>
           <div className="relative h-[300px] w-full">
             <HorizontalBars
@@ -558,10 +558,10 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
           </div>
         </div>
         
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
+        <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
           <div className="mb-6">
-            <h2 className="text-xl font-black text-slate-900">Branch Comparison</h2>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">All branches</p>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">Branch Comparison</h2>
+            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">All branches</p>
           </div>
           <div className="relative h-[300px] w-full">
             <HorizontalBars
