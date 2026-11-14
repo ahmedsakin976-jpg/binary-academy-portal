@@ -398,7 +398,7 @@ export default function AdminDashboard() {
                 <div className="dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl bg-white dark:bg-slate-900/80 rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 sm:p-8">
                   <h2 className="text-xl font-black text-slate-900 dark:text-white mb-6">Quick Actions</h2>
                   <div className="grid grid-cols-2 gap-3">
-                    <Link to="/admin/students" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 p-4 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-all shadow-sm">
+                    <Link to="/admin/students/new" className="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 p-4 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-all shadow-sm">
                       <Users size={24} strokeWidth={2.5} className="text-slate-400 dark:text-slate-500 group-hover:text-blue-500" />
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-200 group-hover:text-blue-700">Add Student</span>
                     </Link>

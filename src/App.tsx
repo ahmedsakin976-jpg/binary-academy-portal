@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/ThemeContext";
 import RoleDashboard from "@/components/RoleDashboard";
 import AppShell from "@/components/AppShell";
 import AdminStudents from "@/pages/AdminStudents";
+import AdminStudentCreate from "@/pages/AdminStudentCreate";
 import AdminStudentDetail from "@/pages/AdminStudentDetail";
 import TeacherStudents from "@/pages/TeacherStudents";
 import TeacherStudentDetail from "@/pages/TeacherStudentDetail";
@@ -73,6 +74,7 @@ const App = () => (
             <Route path="/apply" element={<Apply />} />
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/students" element={<AdminStudents />} />
+            <Route path="/admin/students/new" element={<AdminStudentCreate />} />
             <Route path="/admin/students/:id" element={<AdminStudentDetail />} />
             <Route path="/admin/student-index" element={<StudentIndex />} />
             <Route path="/admin/inquiries" element={<AdminInquiries />} />
