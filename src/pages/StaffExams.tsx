@@ -374,7 +374,16 @@ export default function StaffExams() {
       </Modal>
 
       {/* Publish Confirmation Dialog */}
-      <ConfirmDialog open={!!publishTarget} onOpenChange={open => { if (!open) setPublishTarget(null); }} title={publishTarget?.published ? "Unpublish Results?" : "Publish Results?"} description={publishTarget?.published ? "Students and guardians will no longer be able to see these scores in their portal." : "Scores and ranks will become visible to students and guardians immediately."} footer={<><Button variant="secondary" onClick={() => setPublishTarget(null)} className="rounded-xl h-12 px-6">Cancel</Button><Button loading={publishSaving} onClick={() => void publish()} className={`rounded-xl h-12 px-6 ${publishTarget?.published ? 'bg-slate-900' : 'bg-emerald-600 hover:bg-emerald-700'}`}>{publishTarget?.published ? "Unpublish" : "Publish to Students"}</Button></>}>{null}</ConfirmDialog>
+      <ConfirmDialog 
+  open={!!publishTarget} 
+  onOpenChange={open => { if (!open) setPublishTarget(null); }} 
+  title={publishTarget?.published ? "Unpublish Results?" : "Publish Results?"} 
+  description={publishTarget?.published ? "Students and guardians will no longer be able to see these scores in their portal." : "Scores and ranks will become visible to students and guardians immediately."} 
+  onConfirm={() => void publish()}
+  loading={publishSaving}
+  confirmVariant={publishTarget?.published ? "danger" : "primary"}
+  confirmLabel={publishTarget?.published ? "Unpublish" : "Publish to Students"}
+/>
 
     </main>
   );
