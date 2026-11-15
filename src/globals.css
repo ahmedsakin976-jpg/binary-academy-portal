@@ -178,6 +178,11 @@
   @media (max-width: 767px) { .ds-input, .ds-button { min-height: 44px; } input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 44px; font-size: 16px !important; } .form-input { height: 44px; } }
 }
 
+@keyframes brand-logo-float {
+  0%, 100% { transform: translateY(0) scale(1); filter: drop-shadow(0 4px 8px rgba(16, 185, 129, 0.14)); }
+  50% { transform: translateY(-4px) scale(1.015); filter: drop-shadow(0 8px 14px rgba(20, 184, 166, 0.24)); }
+}
+.brand-logo-motion { animation: brand-logo-float 4.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 @page { size: A5; margin: 10mm; }
 @media print {

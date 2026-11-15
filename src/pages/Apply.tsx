@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Check, MessageCircle, Phone } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Textarea } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
@@ -50,7 +51,7 @@ export default function Apply() {
 
   const login = <Link to="/login" className="text-[14px] font-medium text-[var(--accent-700)] underline">Student login</Link>;
   return <>
-    <header className="border-b border-[var(--border)] bg-[var(--surface)]"><div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 md:px-6"><Link to="/apply" className="text-[18px] font-semibold">Binary Academy</Link>{login}</div></header>
+    <header className="border-b border-[var(--border)] bg-[var(--surface)]"><div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 md:px-6"><Link to="/apply" aria-label="Binary Academy home" className="flex items-center gap-2 text-[18px] font-semibold"><BrandLogo className="h-10 w-10 rounded-lg bg-white p-0.5"/><span>Binary Academy</span></Link>{login}</div></header>
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-7 md:px-6 md:py-10">
       <section className="space-y-3"><PageHeader title="HSC ICT coaching, Netrokona" subtitle="এইচএসসি আইসিটি কোচিং"/><p className="max-w-2xl text-[16px] text-[var(--text-secondary)]">Concept-first, storytelling-based coaching in Bangla medium.</p><div className="flex flex-wrap gap-3"><a href="tel:+8801580611996" className="ds-button ds-button-secondary"><Phone size={18}/>Call Binary Academy</a><a href="https://wa.me/8801580611996" target="_blank" rel="noopener noreferrer" className="ds-button ds-button-primary"><MessageCircle size={18}/>WhatsApp</a></div></section>
       <section className="space-y-4"><h2 className="text-[20px] font-semibold">Courses</h2>{coursesLoading ? <div className="grid gap-4 md:grid-cols-3">{[0,1,2].map(item => <Skeleton key={item} className="h-32"/>)}</div> : courseError ? <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{courseError}</p> : courses.length === 0 ? <EmptyState title="No active courses to show"/> : <div className="grid gap-4 md:grid-cols-3">{courses.map(course => <Card key={course.id} title={course.name} className="space-y-2"><p className="text-[24px] font-semibold tabular-nums">৳{Number(course.fee).toLocaleString("en-US")}</p>{course.is_flex && <p className="text-[14px] text-[var(--text-secondary)]">or ৳{Number(course.suggested_installment ?? 1000).toLocaleString("en-US")} per month</p>}</Card>)}</div>}</section>
