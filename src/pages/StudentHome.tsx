@@ -89,9 +89,18 @@ function countdown(closesAt: string, now: number) {
   const minutes = Math.floor((seconds % 3600) / 60);
   return `Closes in ${hours} h ${minutes} m`;
 }
-function relativeAdded(value: string, now: number) {
-  const days = Math.max(0, Math.floor((now - new Date(value).getTime()) / 86400000));
+function relativeAdded(value: string) {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000));
   return days < 1 ? "Added today" : `Added ${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function QuizCountdown({ closesAt }: { closesAt: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(interval);
+  }, []);
+  return <>{countdown(closesAt, now)}</>;
 }
 
 export default function StudentHome() {
@@ -103,7 +112,6 @@ export default function StudentHome() {
   const [batchId, setBatchId] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [now, setNow] = useState(Date.now());
 
   const loadHome = useCallback(() => runHome(async () => {
     const { data, error } = await supabase.rpc("student_home");
@@ -122,11 +130,6 @@ export default function StudentHome() {
     void loadHome();
     void loadNotice();
   }, [profile?.role, loadHome, loadNotice]);
-
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 30000);
-    return () => window.clearInterval(interval);
-  }, []);
 
   const studentId = home.data?.student.id;
   const batches = home.data?.batches ?? [];
@@ -204,13 +207,13 @@ export default function StudentHome() {
   const renderNextItem = (item: NextItem, index: number) => {
     if (item.type === "quiz") {
       const upcoming = item.state === "upcoming";
-      const underSixHours = !upcoming && new Date(item.closes_at).getTime() - now < 21600000;
+      const underSixHours = !upcoming && new Date(item.closes_at).getTime() - Date.now() < 21600000;
       const opens = new Date(item.opens_at).toLocaleDateString("en-US", { timeZone: "Asia/Dhaka", weekday: "short", hour: "numeric", minute: "2-digit" });
-      return <article key={`quiz-${item.quiz_id}-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl dark:border-white/10 border border-slate-100 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"><div className="min-w-0"><p className={`text-xs font-semibold ${underSixHours ? "text-amber-600" : "text-slate-500"}`}>{upcoming ? `Opens ${opens}` : countdown(item.closes_at, now)}</p><h3 className="mt-1 break-words font-semibold text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-400">{item.batch}</p></div><Link to={upcoming ? "/student/quizzes" : "/student/quizzes"} className="ds-button ds-button-primary shrink-0">{upcoming ? "View" : item.state === "in_progress" ? "Resume quiz" : "Start quiz"}</Link></article>;
+      return <article key={`quiz-${item.quiz_id}-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl dark:border-white/10 border border-slate-100 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"><div className="min-w-0"><p className={`text-xs font-semibold ${underSixHours ? "text-amber-600" : "text-slate-500"}`}>{upcoming ? `Opens ${opens}` : <QuizCountdown closesAt={item.closes_at}/>}</p><h3 className="mt-1 break-words font-semibold text-slate-900 dark:text-white">{item.title}</h3><p className="mt-1 text-xs text-slate-400">{item.batch}</p></div><Link to={upcoming ? "/student/quizzes" : `/student/quizzes/${item.quiz_id}`} className="ds-button ds-button-primary shrink-0">{upcoming ? "View" : item.state === "in_progress" ? "Resume quiz" : "Start quiz"}</Link></article>;
     }
     if (item.type === "payment_rejected") return <article key={`payment-${index}`} className="flex flex-wrap items-center justify-between gap-4 dark:bg-amber-500/10 dark:border-amber-500/20 rounded-2xl bg-amber-50 p-4"><p className="min-w-0 flex-1 text-sm text-slate-700">A payment of {money(Number(item.amount))} was not accepted. {item.note}</p><Link to="/student/fees" className="ds-button ds-button-secondary shrink-0">Submit again</Link></article>;
     if (item.type === "result") return <article key={`result-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4"><div><p className="text-xs font-medium uppercase tracking-wider text-slate-400">New result</p><h3 className="mt-1 font-semibold text-slate-900">{item.title}, {Number(item.percent)}%</h3><p className="mt-1 text-xs text-slate-400">{dateDhaka(item.exam_date)}</p></div><Link to="/student/results" className="ds-button ds-button-secondary shrink-0">View result</Link></article>;
-    return <article key={`material-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4"><div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wider text-slate-400">New material: {item.title}</p><p className="mt-1 text-xs text-slate-400">{relativeAdded(item.created_at, now)} · {item.batch}</p></div><Link to="/student/materials" className="ds-button ds-button-secondary shrink-0">Open</Link></article>;
+    return <article key={`material-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 dark:border-white/10 p-4"><div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wider text-slate-400">New material: {item.title}</p><p className="mt-1 text-xs text-slate-400">{relativeAdded(item.created_at)} · {item.batch}</p></div><Link to="/student/materials" className="ds-button ds-button-secondary shrink-0">Open</Link></article>;
   };
 
   const cardClass = "!rounded-3xl !border-0 !bg-white !shadow-sm p-5 md:p-7 dark:!bg-slate-900/80 dark:!border-white/10 dark:!backdrop-blur-xl";
@@ -234,22 +237,22 @@ export default function StudentHome() {
     <div className="relative z-10 mx-auto -mt-8 max-w-6xl space-y-5 px-4 md:px-6">
       {home.error && <SectionFailure message={home.error} retry={() => void loadHome()}/>}
 
-      <section className="grid grid-cols-2 divide-x divide-slate-100 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-3xl bg-white p-4 shadow-lg shadow-teal-900/10 sm:p-6">
+      <section className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-white/10 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-3xl bg-white p-4 shadow-lg shadow-teal-900/10 sm:p-6">
         <div className="flex min-w-0 items-center gap-3 px-1 py-1 sm:gap-4 sm:px-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 sm:h-14 sm:w-14"><BookOpenCheck size={23}/></span>
-          <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:text-xs">Quiz score</p>{home.loading ? <Skeleton className="mt-2 h-8 w-20"/> : home.error ? <p className="mt-1 text-xs text-slate-400">Unavailable</p> : <p className="mt-0.5 tabular-nums text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{quizProgress == null ? "—" : `${Number(quizProgress).toFixed(0)}%`}</p>}</div>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400 sm:h-14 sm:w-14"><BookOpenCheck size={23}/></span>
+          <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:text-xs">Quiz score</p>{home.loading ? <Skeleton className="mt-2 h-8 w-20"/> : home.error ? <p className="mt-1 text-xs text-slate-400">Unavailable</p> : <p className="mt-0.5 tabular-nums text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">{quizProgress == null ? "—" : `${Number(quizProgress).toFixed(0)}%`}</p>}</div>
         </div>
         <div className="flex min-w-0 items-center gap-3 px-3 py-1 sm:gap-4 sm:px-6">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 sm:h-14 sm:w-14"><Check size={23}/></span>
-          <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:text-xs">Attendance</p>{home.loading ? <Skeleton className="mt-2 h-8 w-20"/> : home.error ? <p className="mt-1 text-xs text-slate-400">Unavailable</p> : <p className="mt-0.5 tabular-nums text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{attendanceProgress == null ? "—" : `${Number(attendanceProgress).toFixed(0)}%`}</p>}</div>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 sm:h-14 sm:w-14"><Check size={23}/></span>
+          <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:text-xs">Attendance</p>{home.loading ? <Skeleton className="mt-2 h-8 w-20"/> : home.error ? <p className="mt-1 text-xs text-slate-400">Unavailable</p> : <p className="mt-0.5 tabular-nums text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">{attendanceProgress == null ? "—" : `${Number(attendanceProgress).toFixed(0)}%`}</p>}</div>
         </div>
       </section>
 
       <Card title="Your course and fees" className={cardClass}>
         {home.loading ? <Skeleton className="h-60"/> : home.error ? <SectionFailure message="Course and fee details unavailable." retry={() => void loadHome()}/> : !firstBatch || !feeData ? <EmptyState title="No active enrollment yet" help="Your course and fee details will appear here when available."/> : <div className="-m-5 overflow-hidden rounded-3xl md:-m-7">
-          <div className="bg-slate-50/90 p-5 sm:p-7">
-            <span className="inline-flex rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">{firstBatch.course}</span>
-            <h2 className="mt-3 text-xl font-semibold text-slate-900">{firstBatch.name}</h2>
+          <div className="bg-slate-50/90 dark:bg-white/5 p-5 sm:p-7">
+            <span className="inline-flex rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">{firstBatch.course}</span>
+            <h2 className="mt-3 text-xl font-semibold text-slate-900 dark:text-white">{firstBatch.name}</h2>
             <div className="mt-5 grid grid-cols-2 gap-4">
               <div className="flex min-w-0 items-start gap-2.5 text-sm text-slate-600"><MapPin size={17} className="mt-0.5 shrink-0 text-teal-600"/><span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-widest text-slate-400">Branch</span><span className="mt-1 block truncate font-medium text-slate-700">{branchNames[firstBatch.branch] ?? firstBatch.branch}</span></span></div>
               <div className="flex min-w-0 items-start gap-2.5 text-sm text-slate-600"><Clock3 size={17} className="mt-0.5 shrink-0 text-teal-600"/><span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-widest text-slate-400">Class time</span><span className="mt-1 block truncate font-medium text-slate-700">{firstBatch.class_time || "Schedule to be confirmed"}</span></span></div>
@@ -257,7 +260,7 @@ export default function StudentHome() {
           </div>
           <div className="p-5 sm:p-7">
             <div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Fee progress</p>{Number(feeData.due) === 0 && <Badge tone="success">Paid in full</Badge>}</div>
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-all ${Number(feeData.due) === 0 ? "bg-emerald-500" : "bg-teal-600"}`} style={{ width: `${feePercent}%` }}/></div>
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10"><div className={`h-full rounded-full transition-all ${Number(feeData.due) === 0 ? "bg-emerald-500" : "bg-teal-600"}`} style={{ width: `${feePercent}%` }}/></div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="text-slate-500">{money(Number(feeData.paid))} paid of {money(Number(feeData.payable))}</span>{Number(feeData.due) > 0 ? <span className="font-bold text-red-500">{money(Number(feeData.due))} due</span> : <span className="font-semibold text-emerald-600">All fees paid</span>}</div>
             {Number(feeData.pending_count) > 0 && <p className="mt-2 text-xs text-slate-400">{money(Number(feeData.pending_amount))} waiting for approval</p>}
             <Link to="/student/fees" className={`ds-button ${Number(feeData.due) > 0 ? "ds-button-primary mt-5 w-full justify-center" : "ds-button-secondary mt-5 w-full justify-center"}`}>{Number(feeData.due) > 0 ? "Make a Payment" : "View fees"}<ChevronRight size={17}/></Link>
@@ -335,7 +338,7 @@ export default function StudentHome() {
             </div>
           </Card>
 
-          <Card title="Achievements" className="!rounded-3xl !border-0 !bg-white !p-5 !shadow-lg !shadow-slate-900/5 md:!p-7">
+          <Card title="Achievements" className={`${cardClass} !shadow-lg !shadow-slate-900/5`}>
             {home.loading ? <DashboardSkeleton className="h-72"/> : home.error ? <SectionFailure message="Achievements unavailable." retry={() => void loadHome()}/> : <>
               {(Number(home.data?.streaks.attendance_days) > 0 || Number(home.data?.streaks.quizzes) > 0) && <div className="mb-5 flex items-center gap-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-400 p-4 text-white shadow-lg shadow-orange-500/30 sm:p-5"><Flame size={36} className="shrink-0 drop-shadow-[0_0_10px_rgba(255,255,255,0.65)]"/><div className="min-w-0"><p className="text-xl font-black tracking-tight">{Number(home.data?.streaks.attendance_days) > 0 ? `${Number(home.data?.streaks.attendance_days)}-Day Streak!` : `${Number(home.data?.streaks.quizzes)}-Quiz Streak!`}</p><p className="mt-0.5 text-sm font-medium text-white/90">You're on fire! Keep it up tomorrow.</p>{Number(home.data?.streaks.attendance_days) > 0 && Number(home.data?.streaks.quizzes) > 0 && <p className="mt-1 text-xs font-semibold text-white/80">Plus {Number(home.data?.streaks.quizzes)} quizzes in a row</p>}</div></div>}
               {latestBadge && <p className="mb-4 rounded-2xl bg-gradient-to-r from-teal-50 to-cyan-50 px-4 py-3 text-sm font-medium text-teal-800 ring-1 ring-teal-100">{latestBadge.name} · {latestBadge.earned_on ? dateDhaka(latestBadge.earned_on) : "New achievement"}</p>}
