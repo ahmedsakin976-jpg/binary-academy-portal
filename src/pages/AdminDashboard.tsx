@@ -6,6 +6,7 @@ import { Button, EmptyState, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 import { DonutChart, HorizontalBars } from "@/components/charts";
 import { AdminStudentAcademicTabs } from "@/pages/AdminStudentAcademicTabs";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Tab = "overview" | "finance" | "students" | "academics";
@@ -215,14 +216,21 @@ export default function AdminDashboard() {
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-emerald-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
                   <div className="rounded-2xl p-3 bg-emerald-50 text-emerald-600 shadow-inner"><Wallet size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Collected Month</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Monthly Revenue · Paid</span>
                 </div>
                 <div className="relative z-10">
                   <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : formatMoney(collected)}</p>
+                  <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{error ? "Data unavailable" : `${formatMoney(totalDue)} outstanding due`}</p>
                   <p className={`mt-1 text-xs font-bold ${collectedDelta && collectedDelta >= 0 ? 'text-emerald-500' : 'text-slate-500 dark:text-slate-400 dark:text-slate-500'}`}>
                     {error || collectedDelta === null ? "First collections" : `${collectedDelta >= 0 ? "+" : ""}${collectedDelta.toFixed(0)}% vs last month`}
                   </p>
                 </div>
+              </article>
+
+              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-white/10 transition-all hover:-translate-y-1 hover:shadow-lg">
+                <div className="relative z-10 mb-4 flex items-center justify-between"><div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"><Calendar size={20}/></div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Attendance · 7 days</span></div>
+                <p className="text-4xl font-black text-slate-900 dark:text-white">{error || stats?.attendance_7d == null ? "—" : `${Number(stats.attendance_7d).toFixed(0)}%`}</p>
+                <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{stats?.attendance_records_7d ?? 0} attendance records</p>
               </article>
 
               <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 hover:border-red-200 transition-all">
@@ -275,7 +283,7 @@ export default function AdminDashboard() {
                    </p>
                  </div>
                  <div className="relative h-[250px] w-full">
-                    <HorizontalBars data={monthly.map((m, i) => ({ label: m.label, value: m.total, color: i === monthly.length - 1 ? "#2563eb" : "#cbd5e1" }))} height={250} />
+                   <ResponsiveContainer width="100%" height="100%"><AreaChart data={monthly.slice(-6)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity={0.32}/><stop offset="95%" stopColor="#10b981" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/><XAxis dataKey="label" tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tickFormatter={value => `৳${Number(value) / 1000}k`} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/><Tooltip formatter={(value: number) => [formatMoney(value), "Collected"]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--surface)" }}/><Area type="monotone" dataKey="total" stroke="#10b981" strokeWidth={3} fill="url(#revenueFill)" activeDot={{ r: 5 }}/></AreaChart></ResponsiveContainer>
                  </div>
               </div>
 
@@ -299,6 +307,11 @@ export default function AdminDashboard() {
                    </div>
                  )}
               </div>
+            </section>
+
+            <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900 sm:p-8">
+              <div className="mb-5"><h2 className="text-xl font-black text-slate-900 dark:text-white">Branch Performance</h2><p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">Collected revenue vs outstanding dues</p></div>
+              {financeData?.branch_comparison.length ? <div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={financeData.branch_comparison} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/><XAxis dataKey="branch" tickFormatter={value => String(value).split("_").join(" ")} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tickFormatter={value => `৳${Number(value) / 1000}k`} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/><Tooltip formatter={(value: number, name: string) => [formatMoney(value), name === "collected" ? "Collected" : "Due"]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--surface)" }}/><Bar dataKey="collected" name="Collected" fill="#10b981" radius={[6, 6, 0, 0]}/><Bar dataKey="due" name="Due" fill="#6366f1" radius={[6, 6, 0, 0]}/></BarChart></ResponsiveContainer></div> : <div className="grid h-36 place-items-center text-sm text-slate-500 dark:text-slate-400">{financeLoading ? "Loading branch data…" : financeError ? "Branch comparison is unavailable." : "No branch comparison data available."}</div>}
             </section>
 
             {/* Operational Lists & Quick Actions */}
