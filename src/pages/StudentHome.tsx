@@ -216,12 +216,12 @@ export default function StudentHome() {
     return <article key={`material-${index}`} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 dark:border-white/10 p-4"><div className="min-w-0"><p className="text-xs font-medium uppercase tracking-wider text-slate-400">New material: {item.title}</p><p className="mt-1 text-xs text-slate-400">{relativeAdded(item.created_at)} · {item.batch}</p></div><Link to="/student/materials" className="ds-button ds-button-secondary shrink-0">Open</Link></article>;
   };
 
-  const cardClass = "!rounded-3xl !border-0 !bg-white !shadow-sm p-5 md:p-7 dark:!bg-slate-900/80 dark:!border-white/10 dark:!backdrop-blur-xl";
+  const cardClass = "!rounded-[2rem] !border !border-slate-200 !bg-white !p-6 !shadow-sm md:!p-7 dark:!border-white/10 dark:!bg-slate-900 dark:!backdrop-blur-xl";
   const quizProgress = indexData?.quiz;
   const attendanceProgress = indexData?.attendance;
   const feePercent = feeData && Number(feeData.payable) > 0 ? Math.max(0, Math.min(100, Number(feeData.paid) / Number(feeData.payable) * 100)) : 0;
 
-  return <main className="-mx-4 min-h-screen dark:bg-slate-950 bg-[#F8FAFC] pb-24 md:-mx-8 md:-mt-8">
+  return <main className="-mx-4 min-h-screen bg-slate-50 pb-24 dark:bg-slate-950 md:-mx-8 md:-mt-8">
     <header className="rounded-b-[2.5rem] bg-gradient-to-br from-teal-600 via-teal-700 to-emerald-800 px-5 pb-14 pt-[76px] text-white md:px-8 md:pb-16 md:pt-12">
       <div className="mx-auto flex max-w-6xl items-start justify-between gap-4">
         <div className="min-w-0">
@@ -283,7 +283,7 @@ export default function StudentHome() {
             {home.loading ? <DashboardSkeleton className="h-32"/> : home.error ? <SectionFailure message="Could not load your upcoming activity." retry={() => void loadHome()}/> : visibleNext.length === 0 ? <EmptyState title="You are all caught up" help="Check your quizzes and class materials for what comes next." icon={Check}/> : <div className="space-y-3">{visibleNext.map(renderNextItem)}{nextItems.length > 3 && <Button variant="ghost" onClick={() => setShowMore(value => !value)}>{showMore ? "Show less" : `Show more (${nextItems.length - 3})`}</Button>}</div>}
           </Card>
 
-          <Card className="!rounded-3xl !border !border-slate-100 !bg-white !p-5 !shadow-sm transition-shadow hover:!shadow-md md:!p-7 dark:!border-white/10 dark:!bg-slate-900/80 dark:!backdrop-blur-xl">
+          <Card className="!rounded-[2rem] !border !border-slate-200 !bg-white !p-6 !shadow-sm transition-shadow hover:!shadow-md md:!p-7 dark:!border-white/10 dark:!bg-slate-900 dark:!backdrop-blur-xl">
             {home.loading ? <DashboardSkeleton className="h-72"/> : home.error || !indexData ? <SectionFailure message={home.error || "Progress data unavailable."} retry={() => void loadHome()}/> : <>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">My Progress</p>
@@ -332,7 +332,7 @@ export default function StudentHome() {
                 const match = `${badge.key} ${badge.name}`.toLowerCase();
                 const Icon = /perfect|score|streak/.test(match) ? Crown : /exam|ace/.test(match) ? Zap : /rise|growth|improv/.test(match) ? TrendingUp : /quiz|first/.test(match) ? Star : Award;
                 const progressPercent = badge.progress ? Math.max(0, Math.min(100, Number(badge.progress.done) / Math.max(1, Number(badge.progress.of)) * 100)) : 0;
-                return <article key={badge.key} className={`group relative min-w-0 overflow-hidden rounded-2xl border p-4 shadow-lg ring-1 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${badge.earned ? "border-teal-100 bg-gradient-to-br from-teal-50 via-white to-cyan-50 ring-teal-100/70 hover:border-teal-300 hover:shadow-teal-200/50" : inProgress ? "border-blue-100 bg-white ring-slate-100 hover:border-blue-300 hover:shadow-blue-100/70" : "border-slate-100 bg-slate-50/50 ring-slate-100 hover:border-slate-200 hover:shadow-slate-200/50"}`}>
+                return <article key={badge.key} className={`group relative min-w-0 overflow-hidden rounded-2xl border p-4 shadow-lg ring-1 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${badge.earned ? "border-teal-100 bg-gradient-to-br from-teal-50 via-white to-cyan-50 ring-teal-100/70 hover:border-teal-300 hover:shadow-teal-200/50 dark:border-teal-500/30 dark:from-teal-500/15 dark:via-slate-900 dark:to-slate-900" : inProgress ? "border-blue-100 bg-white ring-slate-100 hover:border-blue-300 hover:shadow-blue-100/70 dark:border-white/10 dark:bg-white/5" : "border-slate-100 bg-slate-50/50 ring-slate-100 hover:border-slate-200 hover:shadow-slate-200/50 dark:border-white/10 dark:bg-slate-900"}`}>
                   {badge.recent && <span className="absolute right-3 top-3 rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-700">New</span>}
                   <span className={`grid h-12 w-12 place-items-center rounded-full transition-transform duration-200 group-hover:scale-110 ${badge.earned ? "bg-gradient-to-br from-teal-500 to-cyan-500 text-white shadow-md shadow-teal-500/25" : inProgress ? "bg-blue-100 text-blue-600" : "bg-slate-100 text-slate-400 grayscale"}`}><Icon size={23}/></span>
                   <h3 className={`mt-3 break-words text-[15px] font-bold ${badge.earned ? "text-slate-900" : inProgress ? "text-slate-900" : "text-slate-500"}`}>{badge.name}</h3>
@@ -354,16 +354,16 @@ export default function StudentHome() {
             </div>
             {batches.length > 1 && <div className="mt-4"><Select label="Batch" value={activeBatchId} onChange={event => setBatchId(event.target.value)}>{batches.map(batch => <option key={batch.batch_id} value={batch.batch_id}>{batch.name}</option>)}</Select></div>}
             {home.loading ? <DashboardSkeleton className="mt-4 h-36"/> : home.error ? <SectionFailure message="Batch rank needs your student profile." retry={() => void loadHome()}/> : leaderboard.loading ? <DashboardSkeleton className="mt-4 h-36"/> : leaderboard.error ? <SectionFailure message={leaderboard.error} retry={() => void loadLeaderboard()}/> : ranks.length === 0 ? <EmptyState title="No quiz results yet this month"/> : <>
-              <div className="mt-5 flex items-end justify-center gap-2 rounded-3xl border border-slate-100 bg-slate-50/80 px-2 pb-5 pt-8 shadow-inner sm:gap-4 sm:px-5">
+              <div className="mt-5 flex items-end justify-center gap-2 rounded-3xl border border-slate-100 bg-slate-50/80 px-2 pb-5 pt-8 shadow-inner dark:border-white/10 dark:bg-white/5 sm:gap-4 sm:px-5">
                 {podium.map(row => {
                   const champion = row.place === 1;
                   const silver = row.place === 2;
-                  const cardFinish = champion ? "border-yellow-200 bg-gradient-to-b from-yellow-50 via-amber-50 to-white shadow-lg shadow-yellow-200/60" : silver ? "border-slate-200 bg-gradient-to-b from-slate-100 to-white shadow-md shadow-slate-200/60" : "border-orange-200 bg-gradient-to-b from-orange-50 to-white shadow-md shadow-orange-200/50";
+                  const cardFinish = champion ? "border-yellow-200 bg-gradient-to-b from-yellow-50 via-amber-50 to-white shadow-lg shadow-yellow-200/60 dark:border-amber-500/30 dark:from-amber-500/15 dark:to-slate-900" : silver ? "border-slate-200 bg-gradient-to-b from-slate-100 to-white shadow-md shadow-slate-200/60 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900" : "border-orange-200 bg-gradient-to-b from-orange-50 to-white shadow-md shadow-orange-200/50 dark:border-orange-500/30 dark:from-orange-500/15 dark:to-slate-900";
                   const avatarRing = champion ? "ring-4 ring-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.4)]" : silver ? "ring-4 ring-slate-300" : "ring-4 ring-orange-300";
                   const scoreColor = champion ? "from-yellow-600 to-amber-600" : silver ? "from-slate-500 to-slate-400" : "from-orange-600 to-amber-700";
                   return <article key={`${row.place}-${row.student_name}`} style={{ order: champion ? 2 : silver ? 1 : 3 }} className={`relative z-0 flex min-w-0 flex-1 max-w-[125px] flex-col items-center rounded-2xl border px-2 py-3 text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${cardFinish} ${champion ? "z-10 -translate-y-4 scale-110" : ""} ${row.is_me ? "ring-2 ring-teal-400 ring-offset-2" : ""}`}>
-                    <div className="relative mb-2"><div className={`grid h-10 w-10 place-items-center rounded-full bg-white text-xs font-bold text-slate-700 sm:h-12 sm:w-12 ${avatarRing}`}>{initials(row.student_name)}</div>{champion && <Crown size={20} className="absolute -right-2 -top-3 text-yellow-500 drop-shadow-md" fill="currentColor"/>}</div>
-                    <p className="w-full truncate text-xs font-bold text-slate-900">{shortName(row.student_name)}</p>
+                    <div className="relative mb-2"><div className={`grid h-10 w-10 place-items-center rounded-full bg-white text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:h-12 sm:w-12 ${avatarRing}`}>{initials(row.student_name)}</div>{champion && <Crown size={20} className="absolute -right-2 -top-3 text-yellow-500 drop-shadow-md" fill="currentColor"/>}</div>
+                    <p className="w-full truncate text-xs font-bold text-slate-900 dark:text-white">{shortName(row.student_name)}</p>
                     <p className={`mt-1 text-[10px] font-black uppercase tracking-wider ${champion ? "text-yellow-700" : silver ? "text-slate-500" : "text-orange-700"}`}>#{row.place}</p>
                     <p className={`mt-1 bg-gradient-to-r ${scoreColor} bg-clip-text text-transparent ${champion ? "text-2xl font-black" : "text-lg font-extrabold"}`}>{Number(row.avg_percent).toFixed(1)}%</p>
                     <span className="mt-2 rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">{Number(row.quizzes_taken)}/{Number(row.quizzes_total)} quizzes</span>
