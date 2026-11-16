@@ -7,6 +7,22 @@ import { supabase } from "@/lib/supabase";
 type Question = { id: string; question: string; option_a: string; option_b: string; option_c: string; option_d: string; marks: number };
 type NextResponse = { done: true } | { done: false; index: number; total: number; seconds_left: number; question: Question };
 const letters = ["a", "b", "c", "d"] as const;
+type SavedAnswer = { quizId: string; questionId: string; selectedOption: string | null; sync_pending: boolean };
+const answerStorageKey = (attemptId: string) => `quiz-answers:${attemptId}`;
+const readSavedAnswers = (attemptId: string): SavedAnswer[] => {
+  try {
+    const value = JSON.parse(localStorage.getItem(answerStorageKey(attemptId)) ?? "[]");
+    return Array.isArray(value) ? value.filter((item): item is SavedAnswer => item && typeof item.quizId === "string" && typeof item.questionId === "string" && (typeof item.selectedOption === "string" || item.selectedOption === null) && typeof item.sync_pending === "boolean") : [];
+  } catch { return []; }
+};
+const saveAnswer = (attemptId: string, answer: SavedAnswer) => {
+  const answers = readSavedAnswers(attemptId).filter(item => item.questionId !== answer.questionId);
+  localStorage.setItem(answerStorageKey(attemptId), JSON.stringify([...answers, answer]));
+};
+const markAnswerSynced = (attemptId: string, questionId: string) => {
+  const answers = readSavedAnswers(attemptId).map(item => item.questionId === questionId ? { ...item, sync_pending: false } : item);
+  localStorage.setItem(answerStorageKey(attemptId), JSON.stringify(answers));
+};
 const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
 export default function StudentQuizPlay() {
@@ -21,6 +37,7 @@ export default function StudentQuizPlay() {
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
   const locked = useRef(false);
+  const answerSyncing = useRef(false);
   const hiddenAt = useRef<number | null>(null);
 
   const retry = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
@@ -69,9 +86,14 @@ export default function StudentQuizPlay() {
   useEffect(() => { if (attemptId && quizId) void loadNext(attemptId).catch(failure => { setError(failure instanceof Error ? failure.message : "Could not load the next question."); setLoading(false); }); }, [attemptId, quizId, loadNext]);
 
   useEffect(() => {
-    setSelectedChoice(null);
+    if (!attemptId || !current) {
+      setSelectedChoice(null);
+      return;
+    }
+    const saved = readSavedAnswers(attemptId).find(answer => answer.questionId === current.question.id);
+    setSelectedChoice(saved?.selectedOption ?? null);
     locked.current = false;
-  }, [current?.question.id]);
+  }, [attemptId, current?.question.id]);
 
   useEffect(() => {
     if (!current || loading) return;
@@ -97,26 +119,62 @@ export default function StudentQuizPlay() {
   }, [attemptId, current?.question.id]);
 
   const submitAnswer = useCallback(async (choice: string | null) => {
-    if (!current || !attemptId || locked.current) return;
-    locked.current = true; 
-    setSubmitting(true); 
+    if (!current || !attemptId || locked.current || answerSyncing.current) return;
+    locked.current = true;
+    answerSyncing.current = true;
+    setSubmitting(true);
     setSelectedChoice(choice);
     setError("");
-    
-    try {
-      await retry(async () => {
-        const { error: submitError } = await supabase.rpc("quiz_submit_answer", { p_attempt_id: attemptId, p_question_id: current.question.id, p_selected: choice });
-        if (submitError && !/question not open/i.test(submitError.message)) throw submitError;
-      });
-      await loadNext(attemptId);
-    } catch (failure) {
-      locked.current = false;
-      setSelectedChoice(null);
-      setError(failure instanceof Error ? failure.message : "Could not submit your answer.");
-    } finally { setRetrying(false); setSubmitting(false); }
-  }, [attemptId, current, loadNext, retry]);
+    saveAnswer(attemptId, { quizId, questionId: current.question.id, selectedOption: choice, sync_pending: true });
 
-  useEffect(() => { if (remaining === 0 && current && !loading && !submitting && !locked.current) void submitAnswer(null); }, [remaining, current, loading, submitting, submitAnswer]);
+    try {
+      const { error: submitError } = await supabase.rpc("quiz_submit_answer", { p_attempt_id: attemptId, p_question_id: current.question.id, p_selected: choice });
+      if (submitError && !/question not open/i.test(submitError.message)) throw submitError;
+      markAnswerSynced(attemptId, current.question.id);
+      await loadNext(attemptId);
+    } catch {
+      locked.current = false;
+      setSubmitting(false);
+      setRetrying(false);
+    } finally {
+      answerSyncing.current = false;
+      setSubmitting(false);
+    }
+  }, [attemptId, current, loadNext, quizId]);
+
+  useEffect(() => {
+    if (!attemptId || !quizId) return;
+    let syncing = false;
+    const flushPendingAnswers = async () => {
+      if (syncing || answerSyncing.current || !navigator.onLine) return;
+      syncing = true;
+      answerSyncing.current = true;
+      try {
+        for (const answer of readSavedAnswers(attemptId).filter(item => item.sync_pending)) {
+          try {
+            const { error: submitError } = await supabase.rpc("quiz_submit_answer", { p_attempt_id: attemptId, p_question_id: answer.questionId, p_selected: answer.selectedOption });
+            if (submitError && !/question not open/i.test(submitError.message)) break;
+            markAnswerSynced(attemptId, answer.questionId);
+            if (current?.question.id === answer.questionId) {
+              locked.current = true;
+              await loadNext(attemptId);
+              break;
+            }
+          } catch {
+            break;
+          }
+        }
+      } finally {
+        syncing = false;
+        answerSyncing.current = false;
+      }
+    };
+    window.addEventListener("online", flushPendingAnswers);
+    void flushPendingAnswers();
+    return () => window.removeEventListener("online", flushPendingAnswers);
+  }, [attemptId, quizId, current?.question.id, loadNext]);
+
+  useEffect(() => { if (remaining === 0 && current && selectedChoice === null && !loading && !submitting && !locked.current) void submitAnswer(null); }, [remaining, current, selectedChoice, loading, submitting, submitAnswer]);
 
   if (!attemptId) return <Navigate to="/student/quizzes" replace/>;
   
