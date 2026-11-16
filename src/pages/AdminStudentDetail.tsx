@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, UserRound, ArrowLeft, Pencil, ShieldAlert, GraduationCap, MapPin, Phone, Building, Calendar as CalendarIcon, CheckCircle2, XCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -9,15 +9,10 @@ import { Badge, Button, Card, ConfirmDialog, EmptyState, Input, Modal, Skeleton,
 import { ADMIN_FUNCTION } from "@/lib/adminFunction";
 import { formatDhakaDate, monthDayCount, monthEnd, monthMondayOffset, monthTitle, shiftMonth, todayInDhaka } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
+import { useStudentAttendance, useStudentDetails, useStudentLoginStatus, useStudentPayments, type AttendanceStatus, type AttendanceSummary, type Payment } from "@/hooks/useAdminStudentDetails";
+
 
 type Branch = "muktarpara" | "satpai" | "online";
-type Student = { id: string; full_name: string; phone: string; student_code: string | null; guardian_name: string | null; guardian_phone: string | null; school: string | null; ssc_year: number | null; address: string | null; branch: Branch | null; status: "active" | "dropped"; created_at: string | null };
-type Enrollment = { id: string; batch_id: string; course_id: string; total_fee: number; status: string; enrolled_on: string | null; batch: { name: string; branch: Branch | null; class_time: string | null } | null; course: { name: string } | null };
-type AttendanceStatus = "present" | "absent" | "late" | "excused";
-type AttendanceSummary = { total_days: number; present: number; late: number; absent: number; excused: number };
-type Payment = { id: string; enrollment_id: string; amount: number; method: "cash" | "bkash" | "nagad"; status: "pending" | "approved" | "rejected"; trx_id: string | null; submitted_at: string; note: string | null };
-type LoginStatus = { student_id: string; has_login: boolean; must_change: boolean };
-
 const branchNames: Record<Branch, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
 const attendanceColors: Record<AttendanceStatus, string> = { present: "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]", absent: "bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.5)]", late: "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.5)]", excused: "bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]" };
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "long", year: "numeric" }).format(new Date(value)) : "—";
@@ -27,78 +22,39 @@ export default function AdminStudentDetail() {
   const { user, profile, loading: authLoading } = useAuth();
   const { id } = useParams();
   
-  const [student, setStudent] = useState<Student | null>(null);
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  
   const [tab, setTab] = useState(window.location.hash.slice(1) || "overview");
   const [month, setMonth] = useState(todayInDhaka().slice(0, 7));
-  const [summary, setSummary] = useState<AttendanceSummary>({ total_days: 0, present: 0, late: 0, absent: 0, excused: 0 });
-  const [days, setDays] = useState<Record<string, AttendanceStatus>>({});
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
-  const [attendanceError, setAttendanceError] = useState("");
-  
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [paymentsLoading, setPaymentsLoading] = useState(false);
-  const [paymentsError, setPaymentsError] = useState("");
-  const [reviewing, setReviewing] = useState(false);
   const [rejecting, setRejecting] = useState<Payment | null>(null);
   const [reason, setReason] = useState("");
-  
-  const [login, setLogin] = useState<LoginStatus | null>(null);
-  const [loginLoading, setLoginLoading] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginAction, setLoginAction] = useState<"create" | "reset" | null>(null);
   const [loginError, setLoginError] = useState("");
   const [loginResult, setLoginResult] = useState<{ phone: string } | null>(null);
+  const detailQuery = useStudentDetails(id);
+  const student = detailQuery.data?.student ?? null;
+  const enrollments = detailQuery.data?.enrollments ?? [];
+  const attendanceQuery = useStudentAttendance(id, month);
+  const summary: AttendanceSummary = attendanceQuery.data?.summary ?? { total_days: 0, present: 0, late: 0, absent: 0, excused: 0 };
+  const days: Record<string, AttendanceStatus> = attendanceQuery.data?.days ?? {};
+  const paymentQuery = useStudentPayments(id, enrollments.map(row => row.id));
+  const payments = paymentQuery.data ?? [];
+  const loginQuery = useStudentLoginStatus(id);
+  const login = loginQuery.data ?? null;
+  const error = detailQuery.error ? "Could not load this student or enrollment details." : "";
+  const attendanceError = attendanceQuery.error ? "Could not load attendance." : "";
+  const [reviewing, setReviewing] = useState(false);
+  const [paymentActionError, setPaymentActionError] = useState("");
+  const paymentsError = paymentActionError || (paymentQuery.error ? "Could not load payment history." : "");
+  const load = () => detailQuery.refetch();
+  const loadAttendance = () => attendanceQuery.refetch();
+  const loadPayments = () => paymentQuery.refetch();
+  const loadLogin = () => loginQuery.refetch();
+  const loading = detailQuery.isPending;
+  const attendanceLoading = attendanceQuery.isPending;
+  const paymentsLoading = paymentQuery.isPending;
+  const loginLoading = loginQuery.isPending;
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    setLoading(true); setError("");
-    const { data, error: studentError } = await supabase.from("students").select("id, full_name, phone, student_code, guardian_name, guardian_phone, school, ssc_year, address, branch, status, created_at").eq("id", id).maybeSingle();
-    if (studentError) { setError("Could not load this student."); setLoading(false); return; }
-    if (!data) { setStudent(null); setEnrollments([]); setLoading(false); return; }
-    
-    setStudent(data as Student);
-    const { data: rows, error: enrollError } = await supabase.from("enrollments").select("id, batch_id, course_id, total_fee, status, enrolled_on, batch:batches(name, branch, class_time), course:courses(name)").eq("student_id", id).order("enrolled_on", { ascending: false });
-    if (enrollError) setError("Could not load enrollment details."); else setEnrollments((rows ?? []) as unknown as Enrollment[]);
-    setLoading(false);
-  }, [id]);
-
-  const loadAttendance = useCallback(async () => {
-    if (!id) return; setAttendanceLoading(true); setAttendanceError("");
-    const [summaryResult, dayResult] = await Promise.all([
-      supabase.from("attendance_summary").select("total_days, present, late, absent, excused").eq("student_id", id),
-      supabase.from("attendance").select("attendance_date, status").eq("student_id", id).gte("attendance_date", `${month}-01`).lte("attendance_date", monthEnd(`${month}-01`)).order("attendance_date"),
-    ]);
-    if (summaryResult.error || dayResult.error) { setAttendanceError("Could not load attendance."); setAttendanceLoading(false); return; }
-    
-    const total = (summaryResult.data ?? []).reduce((acc, row) => ({ total_days: acc.total_days + Number(row.total_days ?? 0), present: acc.present + Number(row.present ?? 0), late: acc.late + Number(row.late ?? 0), absent: acc.absent + Number(row.absent ?? 0), excused: acc.excused + Number(row.excused ?? 0) }), { total_days: 0, present: 0, late: 0, absent: 0, excused: 0 });
-    setSummary(total); setDays(Object.fromEntries((dayResult.data ?? []).map(row => [row.attendance_date, row.status as AttendanceStatus]))); setAttendanceLoading(false);
-  }, [id, month]);
-
-  const loadPayments = useCallback(async () => {
-    setPaymentsLoading(true); setPaymentsError("");
-    const ids = enrollments.map(row => row.id);
-    if (!ids.length) { setPayments([]); setPaymentsLoading(false); return; }
-    const { data, error: paymentError } = await supabase.from("payments").select("id, enrollment_id, amount, method, status, trx_id, submitted_at, note").in("enrollment_id", ids).order("submitted_at", { ascending: false });
-    if (paymentError) setPaymentsError("Could not load payment history."); else setPayments((data ?? []) as Payment[]);
-    setPaymentsLoading(false);
-  }, [enrollments]);
-
-  const loadLogin = useCallback(async () => {
-    if (!id) return; setLoginLoading(true); setLoginError("");
-    const { data, error: queryError } = await supabase.rpc("admin_login_status");
-    if (queryError) setLoginError("Could not load login status."); else setLogin(((data ?? []) as LoginStatus[]).find(row => row.student_id === id) ?? { student_id: id, has_login: false, must_change: false });
-    setLoginLoading(false);
-  }, [id]);
-
-  useEffect(() => { if (profile?.role === "admin") void load(); }, [profile?.role, load]);
   useEffect(() => { const update = () => setTab(window.location.hash.slice(1) || "overview"); window.addEventListener("hashchange", update); return () => window.removeEventListener("hashchange", update); }, []);
-  useEffect(() => { if (profile?.role === "admin" && tab === "attendance") void loadAttendance(); }, [profile?.role, tab, loadAttendance]);
-  useEffect(() => { if (profile?.role === "admin" && tab === "fees") void loadPayments(); }, [profile?.role, tab, loadPayments]);
-  useEffect(() => { if (profile?.role === "admin" && tab === "login") void loadLogin(); }, [profile?.role, tab, loadLogin]);
 
   const tabs = [{ value: "overview", label: "Overview" }, { value: "enrollment", label: "Enrollment" }, { value: "attendance", label: "Attendance" }, { value: "fees", label: "Fees" }, { value: "performance", label: "Performance" }, { value: "notes", label: "Notes" }, { value: "goals", label: "Goals" }, { value: "report", label: "Report" }, { value: "login", label: "Login" }];
   const changeTab = (value: string) => { window.location.hash = value; setTab(value as any); };
@@ -115,9 +71,9 @@ export default function AdminStudentDetail() {
   };
 
   const reviewPayment = async (payment: Payment, status: "approved" | "rejected", note?: string) => {
-    if (!user) return; setReviewing(true); setPaymentsError("");
+    if (!user) return; setReviewing(true); setPaymentActionError("");
     const { error: updateError } = await supabase.from("payments").update({ status, reviewed_by: user.id, reviewed_at: new Date().toISOString(), ...(status === "rejected" ? { note } : {}) }).eq("id", payment.id);
-    if (updateError) setPaymentsError("Could not update this payment. Please try again."); else { setRejecting(null); setReason(""); await loadPayments(); }
+    if (updateError) setPaymentActionError("Could not update this payment. Please try again."); else { setRejecting(null); setReason(""); await loadPayments(); }
     setReviewing(false);
   };
 
@@ -198,7 +154,7 @@ export default function AdminStudentDetail() {
                 <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-white/10">
                   <h2 className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-6 border-b border-slate-50 dark:border-white/5 pb-2">Student Details</h2>
                   <dl className="space-y-1">
-                    {[
+                    {([
                       ["Phone", student.phone, Phone],
                       ["Guardian", student.guardian_name, UserRound],
                       ["Guardian Phone", student.guardian_phone, Phone],
@@ -207,7 +163,7 @@ export default function AdminStudentDetail() {
                       ["Branch", student.branch ? branchNames[student.branch] : null, MapPin],
                       ["Address", student.address, MapPin],
                       ["Registered", date(student.created_at), CalendarIcon]
-                    ].map(([label, value, Icon], idx) => (
+                    ] as [string, string | number | null, typeof Phone][]).map(([label, value, Icon], idx) => (
                       <div key={label as string} className={`flex items-start justify-between gap-4 p-3 rounded-xl ${idx % 2 === 0 ? 'bg-slate-50/50 dark:bg-white/[0.02]' : ''}`}>
                         <dt className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-2">
                            <Icon size={14} className="opacity-70"/> {label as string}
