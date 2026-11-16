@@ -285,27 +285,25 @@ export default function StudentHome() {
 
           <Card className="!rounded-3xl !border !border-slate-100 !bg-white !p-5 !shadow-sm transition-shadow hover:!shadow-md md:!p-7 dark:!border-white/10 dark:!bg-slate-900/80 dark:!backdrop-blur-xl">
             {home.loading ? <DashboardSkeleton className="h-72"/> : home.error || !indexData ? <SectionFailure message={home.error || "Progress data unavailable."} retry={() => void loadHome()}/> : <>
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-slate-500">My Progress</p>
-                  {!indexData.enough_data ? <div className="mt-2"><Badge tone="neutral">Getting started</Badge><p className="mt-3 text-sm text-slate-600">Complete these first steps to build your Student Index.</p></div> : <p className="mt-1 text-xs italic text-slate-400">{trendLine}</p>}
-                </div>
-                {indexData.enough_data && <div className="flex shrink-0 flex-col items-center gap-2">
-                  <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${indexData.band === "strong" ? "border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400" : indexData.band === "on_track" ? "border-slate-200 bg-slate-100 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300" : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"}`}>{bandName}</span>
-                  <div className="relative h-24 w-24" role="img" aria-label={`Student Index progress: ${indexData.index == null ? "not available" : `${Number(indexData.index).toFixed(1)} out of 100`}`}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={[{ value: progressScore }, { value: 100 - progressScore }]} dataKey="value" cx="50%" cy="50%" startAngle={90} endAngle={-270} innerRadius={35} outerRadius={43} stroke="none" isAnimationActive animationDuration={700}>
-                          <Cell fill="var(--accent-600)"/>
-                          <Cell fill="var(--surface-subtle)"/>
-                        </Pie>
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <span className="absolute inset-0 flex items-center justify-center tabular-nums text-sm font-black text-slate-900 dark:text-white">{indexData.index == null ? "—" : Number(indexData.index).toFixed(1)}</span>
-                  </div>
-                  <span className="-mt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Index / 100</span>
-                </div>}
+              <div>
+                <p className="text-xs font-medium text-slate-500">My Progress</p>
+                {!indexData.enough_data ? <div className="mt-2"><Badge tone="neutral">Getting started</Badge><p className="mt-3 text-sm text-slate-600">Complete these first steps to build your Student Index.</p></div> : <p className="mt-1 text-xs italic text-slate-400">{trendLine}</p>}
               </div>
+              {indexData.enough_data && <div className="mt-5 flex flex-col items-center gap-2">
+                <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${indexData.band === "strong" ? "border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400" : indexData.band === "on_track" ? "border-slate-200 bg-slate-100 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300" : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"}`}>{bandName}</span>
+                <div className="relative h-24 w-24" role="img" aria-label={`Student Index progress: ${indexData.index == null ? "not available" : `${Number(indexData.index).toFixed(1)} out of 100`}`}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={[{ value: progressScore }, { value: 100 - progressScore }]} dataKey="value" cx="50%" cy="50%" startAngle={90} endAngle={-270} innerRadius={35} outerRadius={43} stroke="none" isAnimationActive animationDuration={700}>
+                        <Cell fill="var(--accent-600)"/>
+                        <Cell fill="var(--surface-subtle)"/>
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <span className="absolute inset-0 flex items-center justify-center tabular-nums text-sm font-black text-slate-900 dark:text-white">{indexData.index == null ? "—" : Number(indexData.index).toFixed(1)}</span>
+                </div>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Index / 100</span>
+              </div>}
               {!indexData.enough_data ? <ul className="mt-5 space-y-3">{pendingBadges.map(([label, points]) => <li key={label} className="flex items-center gap-3 text-sm text-slate-700"><span className={`grid h-6 w-6 place-items-center rounded-full ${Number(points) > 0 ? "bg-teal-50 text-teal-700" : "bg-slate-100 text-slate-400"}`}>{Number(points) > 0 ? <Check size={15}/> : null}</span>{label}</li>)}</ul> : <>
                 <div className="mt-3 h-12" aria-label="Student Index history">
                   {history.loading ? <DashboardSkeleton className="h-12"/> : history.error ? <SectionFailure message="Index history unavailable." retry={() => void loadHistory()}/> : <ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData}><defs><linearGradient id="indexFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent-600)" stopOpacity={0.2}/><stop offset="100%" stopColor="var(--accent-600)" stopOpacity={0}/></linearGradient></defs><XAxis dataKey="week" hide/><Tooltip formatter={(value: number) => [`${Number(value).toFixed(1)}`, "Index"]}/><Area type="monotone" dataKey="score" stroke="var(--accent-600)" fill="url(#indexFill)" strokeWidth={2} connectNulls={false} dot={false}/></AreaChart></ResponsiveContainer>}
