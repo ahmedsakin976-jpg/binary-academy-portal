@@ -7,6 +7,7 @@ import { Badge, Button, Card, EmptyState, Modal, Select, Skeleton } from "@/comp
 import { supabase } from "@/lib/supabase";
 import { todayInDhaka } from "@/lib/dhakaDate";
 import PointsGuide from "@/components/student/PointsGuide";
+import { StudentRoadmap } from "@/components/student/StudentRoadmap";
 
 type Batch = { batch_id: string; name: string; branch: string; course: string; class_time: string; enrolled_on: string };
 type NextItem =
@@ -267,6 +268,8 @@ export default function StudentHome() {
           </div>
         </div>}
       </Card>
+
+      <StudentRoadmap enrolledOn={firstBatch?.enrolled_on} scores={scores} badges={badges} nextItem={nextItems.find(item => item.type === "quiz" || item.type === "result" || item.type === "material")}/>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4">
         <Link to="/student/quizzes" className="group flex min-h-32 items-center justify-between gap-3 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-3xl bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-teal-50/70 hover:shadow-lg active:scale-[0.98] sm:p-6">
