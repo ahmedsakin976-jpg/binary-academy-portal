@@ -288,10 +288,7 @@ export default function StudentHome() {
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-500">My Progress</p>
-                  {!indexData.enough_data ? <div className="mt-2"><Badge tone="neutral">Getting started</Badge><p className="mt-3 text-sm text-slate-600">Complete these first steps to build your Student Index.</p></div> : <>
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2"><span className="tabular-nums text-4xl font-black tracking-tight text-slate-900">{indexData.index == null ? "—" : Number(indexData.index).toFixed(1)}</span><span className="text-lg font-medium text-slate-400">/ 100</span></div>
-                    <p className="mt-1 text-xs italic text-slate-400">{trendLine}</p>
-                  </>}
+                  {!indexData.enough_data ? <div className="mt-2"><Badge tone="neutral">Getting started</Badge><p className="mt-3 text-sm text-slate-600">Complete these first steps to build your Student Index.</p></div> : <p className="mt-1 text-xs italic text-slate-400">{trendLine}</p>}
                 </div>
                 {indexData.enough_data && <div className="flex shrink-0 flex-col items-center gap-2">
                   <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${indexData.band === "strong" ? "border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400" : indexData.band === "on_track" ? "border-slate-200 bg-slate-100 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300" : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400"}`}>{bandName}</span>
