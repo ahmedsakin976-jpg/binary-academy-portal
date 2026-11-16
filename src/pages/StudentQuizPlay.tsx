@@ -47,7 +47,7 @@ export default function StudentQuizPlay() {
     if (result.done === true) { if (quizId) navigate(`/student/quizzes/result/${quizId}`, { replace: true }); return; }
     
     locked.current = false;
-    setSelectedChoice(null); // Reset selection
+    setSelectedChoice(null);
     setCurrent(result);
     setRemaining(result.seconds_left);
     setLoading(false);
@@ -67,6 +67,11 @@ export default function StudentQuizPlay() {
   }, [attemptId]);
 
   useEffect(() => { if (attemptId && quizId) void loadNext(attemptId).catch(failure => { setError(failure instanceof Error ? failure.message : "Could not load the next question."); setLoading(false); }); }, [attemptId, quizId, loadNext]);
+
+  useEffect(() => {
+    setSelectedChoice(null);
+    locked.current = false;
+  }, [current?.question.id]);
 
   useEffect(() => {
     if (!current || loading) return;
@@ -116,52 +121,53 @@ export default function StudentQuizPlay() {
   if (!attemptId) return <Navigate to="/student/quizzes" replace/>;
   
   if (loading) return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
        <div className="w-full max-w-2xl space-y-8">
-         <Skeleton className="h-12 w-32 mx-auto rounded-full bg-slate-800"/>
-         <Skeleton className="h-64 w-full rounded-[2.5rem] bg-slate-800"/>
+         <Skeleton className="mx-auto h-12 w-32 rounded-full"/>
+         <Skeleton className="h-64 w-full rounded-[2.5rem]"/>
        </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 text-slate-100 flex flex-col items-center py-10 px-4 sm:px-8">
+    <div className="flex min-h-screen flex-col items-center bg-slate-50 px-4 py-8 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 sm:px-8 sm:py-10">
       
       {error && <div role="alert" className="w-full max-w-2xl flex items-center justify-between mb-6 rounded-2xl bg-red-500/20 border border-red-500/50 p-4 text-sm font-bold text-red-200 backdrop-blur-md shadow-[0_0_20px_rgba(239,68,68,0.2)]"><span className="flex items-center gap-2"><AlertCircle size={20}/>{error}</span><Button variant="ghost" onClick={() => void loadNext(attemptId)} className="hover:bg-red-500/30 text-white">Retry</Button></div>}
       
       {current && (
-        <div className="w-full max-w-2xl w-full">
+        <div className="w-full max-w-3xl">
           
           {/* Top HUD: Timer & Progress */}
-          <header className="flex flex-col items-center mb-8 relative">
-            <div className="flex items-center justify-between w-full mb-6">
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-full border border-white/10 backdrop-blur-md shadow-sm">
-                 <Zap size={16} className="text-indigo-400"/>
-                 <span className="text-sm font-black tracking-widest uppercase text-slate-300">Q {current.index} <span className="opacity-50">/ {current.total}</span></span>
+          <header className="relative mb-8 flex flex-col items-center">
+            <div className="mb-5 flex w-full items-center justify-between gap-3">
+              <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-sm dark:border-white/10 dark:bg-slate-900">
+                 <Zap size={16} className="text-indigo-500 dark:text-indigo-400"/>
+                 <span className="text-sm font-black uppercase tracking-widest text-slate-700 dark:text-slate-300">Question {current.index} <span className="opacity-50">/ {current.total}</span></span>
               </div>
               
-              {retrying && <span className="text-xs font-bold text-amber-400 animate-pulse bg-amber-400/10 px-3 py-1.5 rounded-full border border-amber-400/20">Reconnecting...</span>}
+              {retrying && <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">Reconnecting...</span>}
             </div>
 
-            {/* Massive Gamified Timer */}
-            <div className={`flex items-center justify-center transition-all duration-300 ${remaining <= 5 ? 'text-red-500 scale-110 drop-shadow-[0_0_20px_rgba(239,68,68,0.6)] animate-pulse' : remaining <= 10 ? 'text-amber-400 drop-shadow-[0_0_15px_rgba(251,191,36,0.4)]' : 'text-emerald-400 drop-shadow-[0_0_15px_rgba(52,211,153,0.4)]'}`}>
-               <Clock size={36} className="mr-3" strokeWidth={3}/>
-               <span className="text-6xl sm:text-7xl font-black tabular-nums tracking-tighter leading-none">{remaining}</span>
+            <div className="mb-5 flex w-full items-center gap-3">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={current.total} aria-valuenow={current.index}>
+                <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(100, current.index / current.total * 100))}%` }}/>
+              </div>
+              <span className="shrink-0 text-xs font-bold tabular-nums text-slate-500 dark:text-slate-400">{current.index} / {current.total}</span>
             </div>
-            
-            {/* Neon Progress Bar */}
-            <div className="absolute -bottom-8 w-full max-w-md h-1.5 bg-white/5 rounded-full overflow-hidden shadow-inner">
-              <div className="h-full bg-indigo-500 rounded-full shadow-[0_0_15px_rgba(99,102,241,0.8)] transition-all duration-500" style={{ width: `${(current.index / current.total) * 100}%` }}/>
+
+            {/* Countdown Timer */}
+            <div className={`flex items-center justify-center transition-all duration-300 ${remaining <= 5 ? "scale-110 animate-pulse text-rose-500" : remaining <= 10 ? "text-amber-500 dark:text-amber-400" : "text-rose-500"}`}>
+               <Clock size={27} className="mr-2" strokeWidth={2.5}/>
+               <span className="text-4xl font-black tabular-nums tracking-tight sm:text-5xl">{remaining}<span className="ml-1 text-base font-bold">sec</span></span>
             </div>
           </header>
 
           {/* Floating Question Card */}
-          <article className="mt-14 bg-white/5 backdrop-blur-xl border border-white/10 p-6 sm:p-10 rounded-[2.5rem] shadow-2xl shadow-indigo-500/5 relative overflow-hidden animate-in zoom-in-95 duration-300">
+          <article key={current.question.id} className="relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-6 shadow-xl animate-in fade-in slide-in-from-right-4 duration-300 dark:border-white/10 dark:bg-slate-900 sm:p-10">
             
-            {/* Background Glow */}
-            <div className="absolute -top-32 -right-32 w-64 h-64 bg-indigo-500/20 rounded-full blur-[100px] pointer-events-none" />
+            <div className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-indigo-500/10 blur-[90px] dark:bg-indigo-500/15"/>
 
-            <h1 className="text-2xl sm:text-3xl font-black text-white leading-tight mb-8 relative z-10 drop-shadow-sm">
+            <h1 className="relative z-10 mb-8 text-2xl font-black leading-tight text-slate-900 dark:text-white sm:text-3xl">
               {current.question.question}
             </h1>
             
@@ -170,25 +176,24 @@ export default function StudentQuizPlay() {
                 const isSelected = selectedChoice === letter;
                 const isSubmitting = submitting || locked.current;
                 
-                // Style logic for the locked/submitting state vs normal state
-                const buttonTheme = isSelected 
-                  ? "bg-indigo-600/30 border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.3)] scale-[0.99] text-white" 
-                  : isSubmitting 
-                    ? "bg-white/5 border-white/5 opacity-40 cursor-not-allowed text-slate-400" 
-                    : "bg-white/5 border-white/10 hover:border-indigo-400 hover:bg-white/10 text-slate-200 hover:text-white active:scale-[0.98]";
-                
-                const letterBoxTheme = isSelected
-                  ? "bg-indigo-500 text-white"
+                const buttonTheme = isSelected
+                  ? "border-blue-500 bg-blue-50 text-slate-900 dark:border-indigo-500 dark:bg-indigo-500/20 dark:text-white"
                   : isSubmitting
-                    ? "bg-white/5 text-slate-500"
-                    : "bg-white/10 text-slate-400 group-hover:bg-indigo-500 group-hover:text-white shadow-inner";
+                    ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-white/5 dark:bg-white/5 dark:text-slate-500"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-indigo-500/50";
+
+                const letterBoxTheme = isSelected
+                  ? "bg-blue-500 text-white dark:bg-indigo-500"
+                  : isSubmitting
+                    ? "bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500"
+                    : "bg-slate-100 text-slate-500 group-hover:bg-blue-500 group-hover:text-white dark:bg-white/10 dark:text-slate-400 dark:group-hover:bg-indigo-500 dark:group-hover:text-white";
 
                 return (
                   <button 
                     key={letter} 
                     disabled={isSubmitting} 
                     onClick={() => void submitAnswer(letter)} 
-                    className={`group w-full min-h-16 flex items-center gap-4 px-4 py-3 sm:px-6 sm:py-4 rounded-2xl border transition-all duration-300 font-bold text-base sm:text-lg text-left ${buttonTheme}`}
+                    className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left text-base font-bold transition-all active:scale-[0.98] sm:text-lg ${buttonTheme}`}
                   >
                     <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-black text-sm uppercase transition-colors duration-300 ${letterBoxTheme}`}>
                       {letter}
