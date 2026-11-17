@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, UserRound, ArrowLeft, Pencil, ShieldAlert, GraduationCap, MapPin, Phone, Building, Calendar as CalendarIcon, CheckCircle2, XCircle } from "lucide-react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, UserRound, ArrowLeft, Pencil, ShieldAlert, GraduationCap, MapPin, Phone, Building, Calendar as CalendarIcon, CheckCircle2, MoreHorizontal, Trash2, XCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { DeleteStudentDialog } from "@/components/DeleteStudentDialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import StudentEnrollments from "@/components/StudentEnrollments";
 import { StudentGoalsTab, StudentNotesTab, StudentPerformanceTab } from "@/components/insights/StudentInsights";
 import { StaffProgressReport } from "@/components/insights/ProgressReport";
@@ -21,6 +23,8 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default function AdminStudentDetail() {
   const { user, profile, loading: authLoading } = useAuth();
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   
   const [tab, setTab] = useState(window.location.hash.slice(1) || "overview");
   const [month, setMonth] = useState(todayInDhaka().slice(0, 7));
@@ -129,10 +133,19 @@ export default function AdminStudentDetail() {
                 </div>
               </div>
             </div>
-            <Link to={`/admin/students/${student.id}/edit`} className="w-full sm:w-auto flex items-center justify-center gap-2 h-12 px-8 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-blue-600 dark:hover:bg-indigo-500 text-white text-sm font-bold transition-all shadow-md shrink-0 active:scale-95">
-              <Pencil size={18} strokeWidth={2.5}/> Edit Profile
-            </Link>
+            <div className="flex w-full shrink-0 gap-2 sm:w-auto">
+              <Link to={`/admin/students/${student.id}/edit`} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-sm font-bold text-white shadow-md transition-all hover:bg-blue-600 active:scale-95 dark:bg-indigo-600 dark:hover:bg-indigo-500 sm:flex-none sm:px-8">
+                <Pencil size={18} strokeWidth={2.5}/> Edit Profile
+              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><button type="button" aria-label="More student actions" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-white/10"><MoreHorizontal size={20}/></button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]">
+                  <DropdownMenuItem onSelect={() => setDeleteOpen(true)} className="min-h-11 cursor-pointer text-red-700 focus:bg-red-50 focus:text-red-800 dark:text-red-300 dark:focus:bg-red-500/10 dark:focus:text-red-200"><Trash2 size={16}/>Delete permanently...</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
+          <DeleteStudentDialog studentId={student.id} open={deleteOpen} onOpenChange={setDeleteOpen} onDeleted={() => navigate("/admin/students")}/>
 
           {/* Tab Navigation */}
           <div className="overflow-x-auto [&::-webkit-scrollbar]:hidden -mx-4 px-4 sm:mx-0 sm:px-0">
