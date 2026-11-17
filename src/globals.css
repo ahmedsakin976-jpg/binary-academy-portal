@@ -142,6 +142,8 @@
   .app-modal-content { width: min(100% - 32px, 560px); max-height: min(90vh, 760px); overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 24px; box-shadow: var(--shadow-modal); }
   .app-modal-overlay { background: var(--overlay-scrim); }
   .tabular-nums { font-variant-numeric: tabular-nums; }
+  .quiz-lock { position: relative; -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .quiz-lock-print-message { display: none; }
   .soft-shadow { box-shadow: var(--shadow-floating); }
   .app-rail .nav-link[aria-current="page"]::before { position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 0 2px 2px 0; background: var(--accent-600); content: ""; }
   .status-success { background: var(--status-success-bg); color: var(--status-success-text); }
@@ -173,6 +175,10 @@
   .ds-table th { position: sticky; top: 0; background: var(--surface-subtle); text-align: left; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
   .ds-table td, .ds-table th { height: 48px; padding: 0 16px; }
   .ds-table tbody tr:hover { background: var(--page-background); }
+  @media print {
+    .quiz-lock--print .quiz-lock-content, .quiz-lock--print > div[aria-hidden="true"] { display: none !important; }
+    .quiz-lock--print .quiz-lock-print-message { display: block !important; padding: 2rem; color: #111827; font: 600 18px system-ui, sans-serif; }
+  }
   @media (max-width: 639px) { .app-modal-content { position: fixed; top: auto !important; right: 0; bottom: 0; left: 0 !important; width: 100%; max-width: none; transform: none !important; border-radius: 12px 12px 0 0; padding: 24px 16px calc(16px + env(safe-area-inset-bottom)); } .app-modal-full { inset: 0 !important; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); } .app-modal-full > div { flex: 1; overflow-y: auto; } }
   @media (min-width: 768px) { .app-content { padding: 32px 24px; } .ds-card { padding: 24px; } }
   @media (max-width: 767px) { .ds-input, .ds-button { min-height: 44px; } input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 44px; font-size: 16px !important; } .form-input { height: 44px; } }

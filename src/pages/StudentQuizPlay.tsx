@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, Clock, Zap } from "lucide-react";
 import { Button, Skeleton } from "@/components/design-system";
+import { QuizLockZone } from "@/components/quiz/QuizLockZone";
 import { supabase } from "@/lib/supabase";
 
 type Question = { id: string; question: string; option_a: string; option_b: string; option_c: string; option_d: string; marks: number };
@@ -29,6 +30,7 @@ export default function StudentQuizPlay() {
   const { attemptId } = useParams();
   const navigate = useNavigate();
   const [quizId, setQuizId] = useState("");
+  const [studentCode, setStudentCode] = useState("");
   const [current, setCurrent] = useState<Extract<NextResponse, { done: false }> | null>(null);
   const [remaining, setRemaining] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,18 @@ export default function StudentQuizPlay() {
     void initialize();
     return () => { mounted = false; };
   }, [attemptId]);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.rpc("student_home").then(({ data }) => {
+      if (active && data) {
+        const code = (data as { student: { code: string } }).student.code;
+        setStudentCode(code);
+        sessionStorage.setItem("active-student-code", code);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => { if (attemptId && quizId) void loadNext(attemptId).catch(failure => { setError(failure instanceof Error ? failure.message : "Could not load the next question."); setLoading(false); }); }, [attemptId, quizId, loadNext]);
 
@@ -193,7 +207,8 @@ export default function StudentQuizPlay() {
       {error && <div role="alert" className="w-full max-w-2xl flex items-center justify-between mb-6 rounded-2xl bg-red-500/20 border border-red-500/50 p-4 text-sm font-bold text-red-200 backdrop-blur-md shadow-[0_0_20px_rgba(239,68,68,0.2)]"><span className="flex items-center gap-2"><AlertCircle size={20}/>{error}</span><Button variant="ghost" onClick={() => void loadNext(attemptId)} className="hover:bg-red-500/30 text-white">Retry</Button></div>}
       
       {current && (
-        <div className="w-full max-w-3xl">
+        <QuizLockZone enabled={!!current} studentCode={studentCode}>
+          <div className="w-full max-w-3xl">
           
           {/* Top HUD: Timer & Progress */}
           <header className="relative mb-8 flex flex-col items-center">
@@ -265,7 +280,8 @@ export default function StudentQuizPlay() {
             </div>
 
           </article>
-        </div>
+          </div>
+        </QuizLockZone>
       )}
     </div>
   );

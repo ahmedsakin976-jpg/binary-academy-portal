@@ -199,6 +199,7 @@ export default function StudentQuizzes() {
                 <AlertTriangle className="text-red-500 shrink-0 mt-0.5" size={18} />
                 <p className="text-sm font-medium text-slate-600">Leaving the quiz screen is recorded and reviewed by your teacher.</p>
               </div>
+              <p className="border-t border-slate-200 pt-4 text-sm font-semibold text-slate-700">Copying and printing are disabled, your student code appears faintly on the screen, and leaving the quiz screen is recorded.</p>
             </div>
             
             <div className="flex flex-col gap-3">
