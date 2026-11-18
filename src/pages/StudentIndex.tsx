@@ -185,8 +185,8 @@ export default function StudentIndex() {
             </div>
           </div>
           <div className="relative z-10">
-            <p className="text-4xl font-black text-slate-900">{summary.strong}</p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">Strong</p>
+            <p className="text-4xl font-black tabular-nums text-slate-900">{loading ? <span className="inline-block h-9 w-10 animate-pulse rounded-lg bg-slate-100" aria-label="Loading" /> : summary.strong}</p>
+            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">Strong</p>
           </div>
         </article>
 
@@ -198,8 +198,8 @@ export default function StudentIndex() {
             </div>
           </div>
           <div className="relative z-10">
-            <p className="text-4xl font-black text-slate-900">{summary.onTrack}</p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">On Track</p>
+            <p className="text-4xl font-black tabular-nums text-slate-900">{loading ? <span className="inline-block h-9 w-10 animate-pulse rounded-lg bg-slate-100" aria-label="Loading" /> : summary.onTrack}</p>
+            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">On Track</p>
           </div>
         </article>
 
@@ -211,8 +211,8 @@ export default function StudentIndex() {
             </div>
           </div>
           <div className="relative z-10">
-            <p className="text-4xl font-black text-orange-600">{summary.needsAttention}</p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">Needs Attention</p>
+            <p className="text-4xl font-black tabular-nums text-orange-700">{loading ? <span className="inline-block h-9 w-10 animate-pulse rounded-lg bg-orange-100" aria-label="Loading" /> : summary.needsAttention}</p>
+            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">Needs Attention</p>
           </div>
         </article>
 
@@ -224,8 +224,8 @@ export default function StudentIndex() {
             </div>
           </div>
           <div className="relative z-10">
-            <p className="text-4xl font-black text-slate-700">{summary.noData}</p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">No Data</p>
+            <p className="text-4xl font-black tabular-nums text-slate-700">{loading ? <span className="inline-block h-9 w-10 animate-pulse rounded-lg bg-slate-100" aria-label="Loading" /> : summary.noData}</p>
+            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-500">No Data</p>
           </div>
         </article>
 
@@ -235,7 +235,7 @@ export default function StudentIndex() {
         
         {/* Needs A Look Section */}
         <section className="flex flex-col rounded-[2.5rem] border border-slate-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
-          <div className="bg-gradient-to-r from-orange-50 to-amber-50/50 p-6 border-b border-orange-100/50">
+          <div className="bg-orange-50 p-6 border-b border-orange-100">
             <h2 className="text-xl font-black text-slate-900">Needs a look</h2>
             <p className="text-xs font-bold text-orange-600 uppercase tracking-widest mt-1">Immediate Attention</p>
           </div>
