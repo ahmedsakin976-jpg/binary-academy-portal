@@ -3,6 +3,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
+import "@/components/student/student-theme.css";
 
 type Branch = "muktarpara" | "satpai" | "online";
 
@@ -152,14 +153,14 @@ export default function StudentPortalLayout() {
     } 
   }, [authLoading, profile?.role, reload]);
 
-  if (authLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
+  if (authLoading) return <div className="student-theme"><LoaderCircle className="animate-spin text-blue-600"/></div>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "student") return <Navigate to={`/${profile.role}`} replace/>;
-  if (loading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
+  if (loading) return <div className="student-theme"><LoaderCircle className="animate-spin text-blue-600"/></div>;
   
   return (
     <PortalDataContext.Provider value={{ data, reload, loading, error }}>
-      <>
+      <div className="student-theme">
         {error && (
           <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">
             <span className="break-words">{error}</span>
@@ -167,7 +168,7 @@ export default function StudentPortalLayout() {
           </div>
         )}
         <Outlet/>
-      </>
+      </div>
     </PortalDataContext.Provider>
   );
 }
