@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { 
   AlertCircle, Clock3, PlayCircle, CheckCircle, 
   XCircle, Timer, Calendar, ShieldAlert, Check, AlertTriangle 
@@ -16,6 +16,9 @@ const dhakaDateTime = (value: string) => new Date(value).toLocaleString("en-US",
 export default function StudentQuizzes() {
   const { profile } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const targetQuizId = searchParams.get("quizId");
+  const handledTarget = useRef<string | null>(null);
   
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
@@ -66,12 +69,22 @@ export default function StudentQuizzes() {
     return { name: "Missed", tone: "neutral", attempt: undefined };
   };
 
-  const countdown = (date: string) => { 
-    const remaining = Math.max(0, Math.ceil((new Date(date).getTime() - now) / 1000)); 
-    const hours = Math.floor(remaining / 3600); 
-    const minutes = Math.floor((remaining % 3600) / 60); 
-    const seconds = remaining % 60; 
-    return `${hours}h ${minutes}m ${seconds}s`; 
+  useEffect(() => {
+    if (loading || error || !targetQuizId || handledTarget.current === targetQuizId) return;
+    const quiz = quizzes.find(row => row.id === targetQuizId);
+    handledTarget.current = targetQuizId;
+    if (!quiz) return;
+    const state = stateFor(quiz);
+    if (state.name === "In progress" && state.attempt) navigate(`/student/quizzes/play/${state.attempt.id}`, { replace: true });
+    else if (state.name === "Open") setSelected(quiz);
+  }, [attempts, error, loading, navigate, now, quizzes, targetQuizId]);
+
+  const countdown = (date: string) => {
+    const remaining = Math.max(0, Math.ceil((new Date(date).getTime() - now) / 1000));
+    const hours = Math.floor(remaining / 3600);
+    const minutes = Math.floor((remaining % 3600) / 60);
+    const seconds = remaining % 60;
+    return `${hours}h ${minutes}m ${seconds}s`;
   };
 
   return (

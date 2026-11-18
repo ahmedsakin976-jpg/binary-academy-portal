@@ -125,7 +125,7 @@ function NextUpCard({ item, index }: { item: NextItem; index: number }) {
     return <article key={`quiz-${item.quiz_id}-${index}`} className="student-next-item student-next-quiz">
       <span className="student-next-type student-next-type-quiz"><BookOpenCheck size={18}/></span>
       <div className="student-next-copy"><span className={`student-time-chip ${underSixHours ? "student-time-chip-urgent" : "student-time-chip-quiz"}`}>{upcoming ? `Opens ${opens}` : <QuizCountdown closesAt={item.closes_at}/>}</span><h3>{item.title}</h3><p>{item.batch}</p></div>
-      <Link to={upcoming ? "/student/quizzes" : `/student/quizzes/${item.quiz_id}`} className="student-cta">{upcoming ? "View quizzes" : item.state === "in_progress" ? "Resume quiz" : "Start quiz"}<ChevronRight size={16}/></Link>
+      <Link to={upcoming ? "/student/quizzes" : `/student/quizzes?quizId=${encodeURIComponent(item.quiz_id)}`} className="student-cta">{upcoming ? "View quizzes" : item.state === "in_progress" ? "Resume quiz" : "Start quiz"}<ChevronRight size={16}/></Link>
     </article>;
   }
   if (item.type === "result") return <article key={`result-${index}`} className="student-next-item student-next-result">
