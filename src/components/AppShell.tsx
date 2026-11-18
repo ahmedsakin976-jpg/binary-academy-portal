@@ -24,7 +24,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
       {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
       {isStudent && !isQuizPlayer && <StudentNavigation/>}
-      <main className={`app-shell-main ${isStudent ? "bg-[var(--page-background)] pt-0 pb-24 md:pb-8" : ""}`}><div className={`app-shell-content ${isStudent ? "animate-in fade-in duration-300" : ""}`}>{children}</div></main>
+      <main className={`app-shell-main ${isQuizPlayer ? "!h-[100dvh] !min-h-0 !overflow-hidden !p-0" : isStudent ? "bg-[var(--page-background)] pt-0 pb-24 md:pb-8" : ""}`}><div className={`app-shell-content ${isQuizPlayer ? "!m-0 !h-full !max-w-none" : isStudent ? "animate-in fade-in duration-300" : ""}`}>{children}</div></main>
     </div>
   </NavigationGuardContext.Provider>;
 }

@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { ThemeProvider } from "@/components/ThemeContext";
@@ -32,10 +33,10 @@ import StudentMaterials from "@/pages/StudentMaterials";
 import StaffExams from "@/pages/StaffExams";
 import StudentResults from "@/pages/StudentResults";
 import StudentQuizzes from "@/pages/StudentQuizzes";
-import StudentLeaderboard from "@/pages/StudentLeaderboard";
+const StudentLeaderboard = lazy(() => import("@/pages/StudentLeaderboard"));
 import StudentAchievements from "@/pages/StudentAchievements";
 import StudentQuizPlay from "@/pages/StudentQuizPlay";
-import StudentQuizResult from "@/pages/StudentQuizResult";
+const StudentQuizResult = lazy(() => import("@/pages/StudentQuizResult"));
 import StaffQuizzes from "@/pages/StaffQuizzes";
 import StaffTopics from "@/pages/StaffTopics";
 import StaffQuizResults from "@/pages/StaffQuizResults";
@@ -67,6 +68,7 @@ const App = () => (
           <ThemeProvider>
             <AppShell>
             <ForcedPasswordGate>
+          <Suspense fallback={<div className="p-4 text-sm text-[var(--text-secondary)]">Loading…</div>}>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
             <Route path="/change-password" element={<ChangePassword />} />
@@ -123,6 +125,7 @@ const App = () => (
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           </ForcedPasswordGate>
                       </AppShell>
                     </ThemeProvider>

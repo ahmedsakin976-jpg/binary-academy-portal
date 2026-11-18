@@ -1,0 +1,33 @@
+@keyframes quiz-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes quiz-timer-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.78; }
+}
+
+.quiz-player { overscroll-behavior-y: none; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.quiz-timer-critical { animation: quiz-timer-pulse 1.5s ease-in-out infinite; }
+
+@media (hover: hover) {
+  .quiz-answer:not(:disabled):hover {
+    border-color: var(--accent-600);
+    background-color: var(--accent-50);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-player *, .quiz-player *::before, .quiz-player *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  .quiz-timer-critical { animation: none; }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .quiz-answer { min-height: 56px; }
+}

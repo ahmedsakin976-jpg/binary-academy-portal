@@ -1,30 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { AlertCircle, Clock, Zap } from "lucide-react";
-import { Button, Skeleton } from "@/components/design-system";
+import { AlertCircle, Clock, LoaderCircle, Zap } from "lucide-react";
+import { Button, Modal, Skeleton } from "@/components/design-system";
 import { QuizLockZone } from "@/components/quiz/QuizLockZone";
 import { supabase } from "@/lib/supabase";
+import "@/components/quiz/quiz-player.css";
 
 type Question = { id: string; question: string; option_a: string; option_b: string; option_c: string; option_d: string; marks: number };
 type NextResponse = { done: true } | { done: false; index: number; total: number; seconds_left: number; question: Question };
 const letters = ["a", "b", "c", "d"] as const;
-type SavedAnswer = { quizId: string; questionId: string; selectedOption: string | null; sync_pending: boolean };
-const answerStorageKey = (attemptId: string) => `quiz-answers:${attemptId}`;
-const readSavedAnswers = (attemptId: string): SavedAnswer[] => {
-  try {
-    const value = JSON.parse(localStorage.getItem(answerStorageKey(attemptId)) ?? "[]");
-    return Array.isArray(value) ? value.filter((item): item is SavedAnswer => item && typeof item.quizId === "string" && typeof item.questionId === "string" && (typeof item.selectedOption === "string" || item.selectedOption === null) && typeof item.sync_pending === "boolean") : [];
-  } catch { return []; }
-};
-const saveAnswer = (attemptId: string, answer: SavedAnswer) => {
-  const answers = readSavedAnswers(attemptId).filter(item => item.questionId !== answer.questionId);
-  localStorage.setItem(answerStorageKey(attemptId), JSON.stringify([...answers, answer]));
-};
-const markAnswerSynced = (attemptId: string, questionId: string) => {
-  const answers = readSavedAnswers(attemptId).map(item => item.questionId === questionId ? { ...item, sync_pending: false } : item);
-  localStorage.setItem(answerStorageKey(attemptId), JSON.stringify(answers));
-};
 const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+const QuizTimer = memo(function QuizTimer({ deadline }: { deadline: number }) {
+  const timeRef = useRef<HTMLSpanElement>(null);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    let lastUpdate = 0;
+    const tick = (now: number) => {
+      if (now - lastUpdate >= 100) {
+        const left = Math.max(0, (deadline - performance.now()) / 1000);
+        const shown = Math.ceil(left);
+        if (timeRef.current) timeRef.current.textContent = String(shown);
+        timeRef.current?.parentElement?.style.setProperty("--timer-progress", `${Math.max(0, Math.min(1, left / 60))}`);
+        setSeconds(previous => previous === shown ? previous : shown);
+        lastUpdate = now;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [deadline]);
+  return <div className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 tabular-nums ${seconds <= 5 ? "border-[var(--border-strong)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] quiz-timer-critical" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"}`} aria-label={`${seconds} seconds remaining`}>
+    <Clock size={18} aria-hidden="true"/><span ref={timeRef} className="min-w-[2ch] text-center text-xl font-bold">{seconds}</span><span className="text-xs font-medium">sec</span>
+  </div>;
+});
 
 export default function StudentQuizPlay() {
   const { attemptId } = useParams();
@@ -32,15 +42,24 @@ export default function StudentQuizPlay() {
   const [quizId, setQuizId] = useState("");
   const [studentCode, setStudentCode] = useState("");
   const [current, setCurrent] = useState<Extract<NextResponse, { done: false }> | null>(null);
-  const [remaining, setRemaining] = useState(0);
+  const [deadline, setDeadline] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
   const locked = useRef(false);
   const answerSyncing = useRef(false);
   const hiddenAt = useRef<number | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const submittedRef = useRef(false);
+  const deadlineRef = useRef(0);
+  const lastAnnouncement = useRef(0);
+  const resultModule = useCallback(() => import("@/pages/StudentQuizResult"), []);
 
   const retry = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
     let lastError: unknown;
@@ -57,18 +76,28 @@ export default function StudentQuizPlay() {
 
   const loadNext = useCallback(async (id: string) => {
     setError("");
+    let requestSentAt = performance.now();
     const result = await retry(async () => {
+      requestSentAt = performance.now();
       const { data, error: rpcError } = await supabase.rpc("quiz_next_question", { p_attempt_id: id });
       if (rpcError) throw rpcError;
-      return data as NextResponse;
+      const receivedAt = performance.now();
+      return { result: data as NextResponse, receivedAt, requestSentAt };
     });
     setRetrying(false);
-    if (result.done === true) { if (quizId) navigate(`/student/quizzes/result/${quizId}`, { replace: true }); return; }
-    
+    if (result.result.done === true) { if (quizId) navigate(`/student/quizzes/result/${quizId}`, { replace: true }); return; }
+    const next = result.result;
+    const hadQuestion = deadlineRef.current > 0;
+    const nextDeadline = result.receivedAt + next.seconds_left * 1000 - (result.receivedAt - result.requestSentAt) / 2;
+    deadlineRef.current = nextDeadline;
+    setDeadline(nextDeadline);
+    if (hadQuestion) { setTransitioning(true); await wait(120); }
     locked.current = false;
+    selectedRef.current = null;
+    submittedRef.current = false;
     setSelectedChoice(null);
-    setCurrent(result);
-    setRemaining(result.seconds_left);
+    setCurrent(next);
+    setTransitioning(false);
     setLoading(false);
   }, [navigate, quizId, retry]);
 
@@ -97,23 +126,65 @@ export default function StudentQuizPlay() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { if (attemptId && quizId) void loadNext(attemptId).catch(failure => { setError(failure instanceof Error ? failure.message : "Could not load the next question."); setLoading(false); }); }, [attemptId, quizId, loadNext]);
-
-  useEffect(() => {
-    if (!attemptId || !current) {
-      setSelectedChoice(null);
-      return;
-    }
-    const saved = readSavedAnswers(attemptId).find(answer => answer.questionId === current.question.id);
-    setSelectedChoice(saved?.selectedOption ?? null);
-    locked.current = false;
-  }, [attemptId, current?.question.id]);
+  useEffect(() => { if (attemptId && quizId) void loadNext(attemptId).catch(() => { setError("Connection problem"); setLoading(false); }); }, [attemptId, quizId, loadNext]);
 
   useEffect(() => {
     if (!current || loading) return;
-    const timer = window.setInterval(() => setRemaining(value => Math.max(0, value - 1)), 1000);
-    return () => window.clearInterval(timer);
+    const interval = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadlineRef.current - performance.now()) / 1000));
+      if ((left === 10 || left === 5) && lastAnnouncement.current !== left) {
+        const announcement = document.getElementById("quiz-timer-announcement");
+        if (announcement) announcement.textContent = `${left} seconds left`;
+        lastAnnouncement.current = left;
+      }
+      if (left === 0 && selectedRef.current === null && !locked.current && !answerSyncing.current) void submitAnswerRef.current(null);
+    }, 100);
+    return () => window.clearInterval(interval);
   }, [current, loading]);
+
+  useEffect(() => {
+    lastAnnouncement.current = 0;
+    const announcement = document.getElementById("quiz-timer-announcement");
+    if (announcement) announcement.textContent = "";
+  }, [current?.question.id]);
+
+  const submitAnswer = useCallback(async (choice: string | null) => {
+    if (!current || !attemptId || locked.current || answerSyncing.current) return;
+    locked.current = true;
+    answerSyncing.current = true;
+    submittedRef.current = true;
+    selectedRef.current = choice;
+    setSubmitting(true);
+    setSelectedChoice(choice);
+    setError("");
+    if (current.index === current.total) { setFinished(true); void resultModule(); }
+    let failed = false;
+    try {
+      await retry(async () => {
+        const { error: submitError } = await supabase.rpc("quiz_submit_answer", { p_attempt_id: attemptId, p_question_id: current.question.id, p_selected: choice });
+        if (submitError && !/question not open/i.test(submitError.message)) throw submitError;
+      });
+      await loadNext(attemptId);
+    } catch {
+      failed = true;
+      setRetrying(false);
+      setSubmitting(true);
+      setError("Connection problem");
+    } finally {
+      answerSyncing.current = false;
+      if (!failed) setSubmitting(false);
+    }
+  }, [attemptId, current, loadNext, resultModule, retry]);
+  const submitAnswerRef = useRef(submitAnswer);
+  useEffect(() => { submitAnswerRef.current = submitAnswer; }, [submitAnswer]);
+
+  useEffect(() => {
+    const onlineHandler = () => setOnline(true);
+    const offlineHandler = () => setOnline(false);
+    window.addEventListener("online", onlineHandler);
+    window.addEventListener("offline", offlineHandler);
+    return () => { window.removeEventListener("online", onlineHandler); window.removeEventListener("offline", offlineHandler); };
+  }, []);
 
   useEffect(() => {
     if (!current || !attemptId) return;
@@ -132,157 +203,121 @@ export default function StudentQuizPlay() {
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [attemptId, current?.question.id]);
 
-  const submitAnswer = useCallback(async (choice: string | null) => {
-    if (!current || !attemptId || locked.current || answerSyncing.current) return;
-    locked.current = true;
-    answerSyncing.current = true;
-    setSubmitting(true);
-    setSelectedChoice(choice);
-    setError("");
-    saveAnswer(attemptId, { quizId, questionId: current.question.id, selectedOption: choice, sync_pending: true });
-
-    try {
-      const { error: submitError } = await supabase.rpc("quiz_submit_answer", { p_attempt_id: attemptId, p_question_id: current.question.id, p_selected: choice });
-      if (submitError && !/question not open/i.test(submitError.message)) throw submitError;
-      markAnswerSynced(attemptId, current.question.id);
-      await loadNext(attemptId);
-    } catch {
-      locked.current = false;
-      setSubmitting(false);
-      setRetrying(false);
-    } finally {
-      answerSyncing.current = false;
-      setSubmitting(false);
-    }
-  }, [attemptId, current, loadNext, quizId]);
+  useEffect(() => {
+    if (!current || !attemptId) return;
+    const wake = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+    let lock: { release: () => Promise<void> } | null = null;
+    const requestLock = async () => {
+      if (!wake.wakeLock) return;
+      try {
+        if (lock) await lock.release();
+        lock = await wake.wakeLock.request("screen");
+      } catch { /* Unsupported or denied; continue quietly. */ }
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") void requestLock(); };
+    void requestLock();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { document.removeEventListener("visibilitychange", onVisible); if (lock) void lock.release().catch(() => undefined); };
+  }, [attemptId, current?.question.id]);
 
   useEffect(() => {
-    if (!attemptId || !quizId) return;
-    let syncing = false;
-    const flushPendingAnswers = async () => {
-      if (syncing || answerSyncing.current || !navigator.onLine) return;
-      syncing = true;
-      answerSyncing.current = true;
-      try {
-        for (const answer of readSavedAnswers(attemptId).filter(item => item.sync_pending)) {
-          try {
-            const { error: submitError } = await supabase.rpc("quiz_submit_answer", { p_attempt_id: attemptId, p_question_id: answer.questionId, p_selected: answer.selectedOption });
-            if (submitError && !/question not open/i.test(submitError.message)) break;
-            markAnswerSynced(attemptId, answer.questionId);
-            if (current?.question.id === answer.questionId) {
-              locked.current = true;
-              await loadNext(attemptId);
-              break;
-            }
-          } catch {
-            break;
-          }
-        }
-      } finally {
-        syncing = false;
-        answerSyncing.current = false;
-      }
-    };
-    window.addEventListener("online", flushPendingAnswers);
-    void flushPendingAnswers();
-    return () => window.removeEventListener("online", flushPendingAnswers);
-  }, [attemptId, quizId, current?.question.id, loadNext]);
+    if (!current) return;
+    const previous = document.documentElement.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = "none";
+    const pushGuard = () => window.history.pushState({ quizGuard: true }, "", window.location.href);
+    pushGuard();
+    const handlePop = () => { setLeaveOpen(true); pushGuard(); };
+    window.addEventListener("popstate", handlePop);
+    return () => { window.removeEventListener("popstate", handlePop); document.documentElement.style.overscrollBehaviorY = previous; };
+  }, [attemptId, !!current]);
 
-  useEffect(() => { if (remaining === 0 && current && selectedChoice === null && !loading && !submitting && !locked.current) void submitAnswer(null); }, [remaining, current, selectedChoice, loading, submitting, submitAnswer]);
+  const resyncAndRetry = async () => {
+    if (!current || !attemptId || !submittedRef.current) return;
+    setError("");
+    try {
+      const sentQuestionId = current.question.id;
+      let requestSentAt = performance.now();
+      const response = await retry(async () => {
+        requestSentAt = performance.now();
+        const { data, error: rpcError } = await supabase.rpc("quiz_next_question", { p_attempt_id: attemptId });
+        if (rpcError) throw rpcError;
+        return { data: data as NextResponse, receivedAt: performance.now(), requestSentAt };
+      });
+      if (response.data.done === true) { if (quizId) navigate(`/student/quizzes/result/${quizId}`, { replace: true }); return; }
+      if (response.data.question.id !== sentQuestionId) {
+        const nextDeadline = response.receivedAt + response.data.seconds_left * 1000 - (response.receivedAt - response.requestSentAt) / 2;
+        deadlineRef.current = nextDeadline;
+        setDeadline(nextDeadline);
+        setTransitioning(true);
+        await wait(120);
+        setCurrent(response.data);
+        setTransitioning(false);
+        selectedRef.current = null;
+        submittedRef.current = false;
+        setSelectedChoice(null);
+        locked.current = false;
+        setSubmitting(false);
+        return;
+      }
+      locked.current = false;
+      answerSyncing.current = false;
+      await submitAnswerRef.current(selectedRef.current);
+    } catch {
+      setError("Connection problem");
+    }
+  };
+
+  const previousOnline = useRef(online);
+  useEffect(() => {
+    const reconnected = !previousOnline.current && online;
+    previousOnline.current = online;
+    if (!reconnected || !attemptId) return;
+    if (current && submittedRef.current) void resyncAndRetry();
+    else if (!current) {
+      setError("");
+      setLoading(true);
+      void loadNext(attemptId).catch(() => { setError("Connection problem"); setLoading(false); });
+    }
+  }, [attemptId, current, loadNext, online]);
 
   if (!attemptId) return <Navigate to="/student/quizzes" replace/>;
-  
-  if (loading) return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
-       <div className="w-full max-w-2xl space-y-8">
-         <Skeleton className="mx-auto h-12 w-32 rounded-full"/>
-         <Skeleton className="h-64 w-full rounded-[2.5rem]"/>
-       </div>
-    </div>
-  );
 
-  return (
-    <div className="flex min-h-screen flex-col items-center bg-slate-50 px-4 py-8 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 sm:px-8 sm:py-10">
-      
-      {error && <div role="alert" className="w-full max-w-2xl flex items-center justify-between mb-6 rounded-2xl bg-red-500/20 border border-red-500/50 p-4 text-sm font-bold text-red-200 backdrop-blur-md shadow-[0_0_20px_rgba(239,68,68,0.2)]"><span className="flex items-center gap-2"><AlertCircle size={20}/>{error}</span><Button variant="ghost" onClick={() => void loadNext(attemptId)} className="hover:bg-red-500/30 text-white">Retry</Button></div>}
-      
-      {current && (
-        <QuizLockZone enabled={!!current} studentCode={studentCode}>
-          <div className="w-full max-w-3xl">
-          
-          {/* Top HUD: Timer & Progress */}
-          <header className="relative mb-8 flex flex-col items-center">
-            <div className="mb-5 flex w-full items-center justify-between gap-3">
-              <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-sm dark:border-white/10 dark:bg-slate-900">
-                 <Zap size={16} className="text-indigo-500 dark:text-indigo-400"/>
-                 <span className="text-sm font-black uppercase tracking-widest text-slate-700 dark:text-slate-300">Question {current.index} <span className="opacity-50">/ {current.total}</span></span>
-              </div>
-              
-              {retrying && <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">Reconnecting...</span>}
-            </div>
-
-            <div className="mb-5 flex w-full items-center gap-3">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={current.total} aria-valuenow={current.index}>
-                <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(100, current.index / current.total * 100))}%` }}/>
-              </div>
-              <span className="shrink-0 text-xs font-bold tabular-nums text-slate-500 dark:text-slate-400">{current.index} / {current.total}</span>
-            </div>
-
-            {/* Countdown Timer */}
-            <div className={`flex items-center justify-center transition-all duration-300 ${remaining <= 5 ? "scale-110 animate-pulse text-rose-500" : remaining <= 10 ? "text-amber-500 dark:text-amber-400" : "text-rose-500"}`}>
-               <Clock size={27} className="mr-2" strokeWidth={2.5}/>
-               <span className="text-4xl font-black tabular-nums tracking-tight sm:text-5xl">{remaining}<span className="ml-1 text-base font-bold">sec</span></span>
-            </div>
-          </header>
-
-          {/* Floating Question Card */}
-          <article key={current.question.id} className="relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-6 shadow-xl animate-in fade-in slide-in-from-right-4 duration-300 dark:border-white/10 dark:bg-slate-900 sm:p-10">
-            
-            <div className="pointer-events-none absolute -right-24 -top-24 h-56 w-56 rounded-full bg-indigo-500/10 blur-[90px] dark:bg-indigo-500/15"/>
-
-            <h1 className="relative z-10 mb-8 text-2xl font-black leading-tight text-slate-900 dark:text-white sm:text-3xl">
-              {current.question.question}
-            </h1>
-            
-            <div className="space-y-4 relative z-10">
-              {letters.map(letter => {
-                const isSelected = selectedChoice === letter;
-                const isSubmitting = submitting || locked.current;
-                
-                const buttonTheme = isSelected
-                  ? "border-blue-500 bg-blue-50 text-slate-900 dark:border-indigo-500 dark:bg-indigo-500/20 dark:text-white"
-                  : isSubmitting
-                    ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-white/5 dark:bg-white/5 dark:text-slate-500"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-indigo-500/50";
-
-                const letterBoxTheme = isSelected
-                  ? "bg-blue-500 text-white dark:bg-indigo-500"
-                  : isSubmitting
-                    ? "bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500"
-                    : "bg-slate-100 text-slate-500 group-hover:bg-blue-500 group-hover:text-white dark:bg-white/10 dark:text-slate-400 dark:group-hover:bg-indigo-500 dark:group-hover:text-white";
-
-                return (
-                  <button 
-                    key={letter} 
-                    disabled={isSubmitting} 
-                    onClick={() => void submitAnswer(letter)} 
-                    className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left text-base font-bold transition-all active:scale-[0.98] sm:text-lg ${buttonTheme}`}
-                  >
-                    <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-black text-sm uppercase transition-colors duration-300 ${letterBoxTheme}`}>
-                      {letter}
-                    </span>
-                    <span className="flex-1 leading-snug break-words">
-                      {current.question[`option_${letter}` as "option_a" | "option_b" | "option_c" | "option_d"]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-          </article>
-          </div>
-        </QuizLockZone>
-      )}
-    </div>
-  );
+  return <QuizLockZone enabled={!!current} studentCode={studentCode}><main className="quiz-player flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-subtle)] text-[var(--text-primary)] [touch-action:manipulation]" style={{ WebkitTextSizeAdjust: "100%" }}>
+    <header className="z-10 shrink-0 border-b border-[var(--border)] bg-[var(--surface)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"><Zap size={16} className="shrink-0 text-[var(--accent-600)]"/><span>{current ? `${current.index} / ${current.total}` : "Loading quiz"}</span></div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={current?.total ?? 0} aria-valuenow={current?.index ?? 0}><div className="h-full origin-left rounded-full bg-[var(--accent-600)] transition-transform duration-300" style={{ transform: `scaleX(${current ? Math.max(0, Math.min(1, current.index / current.total)) : 0})` }}/></div>
+        </div>
+        {current && <QuizTimer deadline={deadline}/>}
+      </div>
+      <p id="quiz-timer-announcement" className="sr-only" aria-live="polite" aria-atomic="true"/>
+    </header>
+    {!online && <div className="shrink-0 bg-[var(--status-warning-bg)] px-3 py-2 text-center text-xs font-medium text-[var(--status-warning-text)]">You are offline. The timer keeps running on our server. Reconnecting...</div>}
+    {error && <div role="alert" className="flex shrink-0 items-center justify-between gap-3 bg-[var(--status-danger-bg)] px-4 py-2 text-sm text-[var(--status-danger-text)]"><span className="flex items-center gap-2"><AlertCircle size={18}/>{error}</span><Button variant="secondary" onClick={() => { if (current && submittedRef.current) void resyncAndRetry(); else if (attemptId) { setLoading(true); void loadNext(attemptId).catch(() => { setError("Connection problem"); setLoading(false); }); } }}>Retry</Button></div>}
+    {retrying && !error && <p className="shrink-0 px-4 py-1 text-center text-xs text-[var(--text-secondary)]">Reconnecting...</p>}
+    <section className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6">
+      <div className="mx-auto flex min-h-full w-full max-w-4xl items-center">
+        {current && !transitioning ? <article key={current.question.id} className="quiz-question-card w-full break-words rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 opacity-100 animate-[quiz-enter_120ms_ease-out] sm:p-6">
+          <h1 className="break-words text-lg font-semibold leading-[1.5] text-[var(--text-primary)] min-[640px]:text-xl">{current.question.question}</h1>
+        </article> : <div className="w-full space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"><Skeleton className="h-5 w-4/5"/><Skeleton className="h-5 w-full"/><Skeleton className="h-5 w-2/3"/></div>}
+      </div>
+    </section>
+    <footer className="z-10 max-h-[55dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--surface)] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 landscape:max-h-[45dvh] sm:px-6">
+      {finished && <p className="mb-2 text-center text-sm font-semibold text-[var(--text-secondary)]">Finishing...</p>}
+      <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-3 min-[640px]:grid-cols-2 max-[767px]:landscape:grid-cols-2">
+        {letters.map(letter => {
+          const chosen = selectedChoice === letter;
+          const disabled = !current || transitioning || submitting || locked.current || !!error;
+          const option = current?.question[`option_${letter}` as "option_a" | "option_b" | "option_c" | "option_d"];
+          return <button key={letter} type="button" disabled={disabled} onClick={() => { if ("vibrate" in navigator) navigator.vibrate(10); void submitAnswer(letter); }} className={`quiz-answer group flex min-h-14 w-full min-w-0 items-start gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-3 text-left text-base font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-75 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 ${chosen ? "border-[var(--accent-600)] bg-[var(--accent-50)]" : ""}`}>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--surface-subtle)] text-sm font-bold uppercase text-[var(--text-secondary)]">{letter}</span><span className="min-w-0 flex-1 break-words leading-6">{transitioning || !current ? <Skeleton className="h-6 w-full"/> : chosen && submitting ? <span className="inline-flex items-center gap-2"><LoaderCircle className="animate-spin" size={16}/>Sending...</span> : option ?? <span className="block h-6"/>}</span>
+          </button>;
+        })}
+      </div>
+    </footer>
+    <Modal open={leaveOpen} onOpenChange={setLeaveOpen} title="Leave the quiz?" description="Your timer keeps running on our server." footer={<><Button variant="secondary" onClick={() => setLeaveOpen(false)}>Stay</Button><Button variant="primary" onClick={() => navigate("/student/quizzes")}>Leave</Button></>}>
+      <p className="text-sm text-[var(--text-secondary)]">Your attempt will remain resumable.</p>
+    </Modal>
+  </main></QuizLockZone>;
 }
