@@ -139,9 +139,9 @@ export default function AdminBatches() {
             const capacityPct = Math.min(100, (batch.activeCount / MAX_CAPACITY) * 100);
             
             return (
-              <article 
-                key={batch.id} 
-                className="group relative flex flex-col justify-between rounded-[2rem] bg-white p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-blue-200 transition-all duration-300 cursor-pointer animate-in fade-in slide-in-from-bottom-4"
+              <article
+                key={batch.id}
+                className="group relative flex flex-col justify-between rounded-[2rem] border border-teal-100 bg-gradient-to-br from-white via-teal-50/70 to-cyan-50/70 p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-teal-300 hover:shadow-xl cursor-pointer animate-in fade-in slide-in-from-bottom-4"
                 style={{ animationDelay: `${index * 50}ms`, animationFillMode: 'both' }}
                 onClick={() => void openDetail(batch)}
               >
