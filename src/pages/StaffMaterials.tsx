@@ -1,113 +1,155 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { AlertCircle, Download, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, BookOpen, ExternalLink, Pencil, Plus, Share2, Trash2 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Select, Skeleton } from "@/components/design-system";
-import { formatDhakaTimestamp } from "@/lib/dhakaDate";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Input, Modal, PageHeader, Select, Skeleton, Textarea } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
-type Role = "admin" | "teacher";
 type Kind = "note" | "pdf" | "question" | "video" | "link";
-type Batch = { id: string; name: string };
-type Material = { id: string; batch_id: string; title: string; description: string | null; kind: Kind; file_path: string | null; external_url: string | null; created_at: string };
+type Batch = { id: string; name: string; branch: string | null; course_id: string; is_active: boolean; courseName: string };
+type Topic = { id: string; name: string };
+type Material = { id: string; title: string; description: string | null; kind: Kind; file_path: string | null; external_url: string | null; status: "draft" | "published"; topic_id: string | null; share_count: number; batch_ids: string[] };
+type MaterialForm = { title: string; description: string; kind: Kind; topic_id: string; status: "draft" | "published"; external_url: string; file: File | null; batchIds: string[] };
 const kinds: Kind[] = ["note", "pdf", "question", "video", "link"];
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"];
-function safeFileName(name: string) { return name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-120) || "file"; }
+const maxFileSize = 10 * 1024 * 1024;
+const branches: Record<string, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
+const emptyForm = (): MaterialForm => ({ title: "", description: "", kind: "note", topic_id: "", status: "draft", external_url: "", file: null, batchIds: [] });
+const safeFileName = (name: string) => name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-120) || "file";
+
+function BatchChecklist({ batches, selected, onChange }: { batches: Batch[]; selected: string[]; onChange: (ids: string[]) => void }) {
+  const [course, setCourse] = useState("");
+  const courses = useMemo(() => [...new Map(batches.map(batch => [batch.course_id, batch.courseName])).entries()], [batches]);
+  const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id]);
+  return <section className="space-y-3 rounded-xl border border-[var(--border)] p-3">
+    <div><h3 className="text-sm font-semibold text-[var(--text-primary)]">Share with batches</h3><p className="mt-1 text-xs text-[var(--text-muted)]">New batches created later will not be selected automatically.</p></div>
+    <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" onClick={() => onChange(batches.map(batch => batch.id))}>All batches</Button><Select aria-label="Course" value={course} onChange={event => setCourse(event.target.value)} className="min-w-40"><option value="">Choose course</option>{courses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select><Button type="button" variant="secondary" disabled={!course} onClick={() => onChange([...new Set([...selected, ...batches.filter(batch => batch.course_id === course).map(batch => batch.id)])])}>All batches of a course</Button><Button type="button" variant="ghost" onClick={() => onChange([])}>Clear</Button></div>
+    <div className="max-h-52 space-y-1 overflow-y-auto">{[...batches].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name)).map(batch => <label key={batch.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"><input type="checkbox" className="h-4 w-4 accent-[var(--accent-600)]" checked={selected.includes(batch.id)} onChange={() => toggle(batch.id)}/><span>{batch.name} - {batch.branch ? branches[batch.branch] ?? batch.branch : "—"}</span>{!batch.is_active && <span className="text-xs text-[var(--text-muted)]">Inactive</span>}</label>)}</div>
+  </section>;
+}
 
 export default function StaffMaterials() {
   const { user, profile, loading: authLoading } = useAuth();
   const rolePath = useLocation().pathname.startsWith("/admin") ? "admin" : "teacher";
   const [batches, setBatches] = useState<Batch[]>([]);
-  const [batchId, setBatchId] = useState("");
+  const [topics, setTopics] = useState<Topic[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
+  const [batchFilter, setBatchFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<Material | null>(null);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<Kind>("note");
-  const [externalUrl, setExternalUrl] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [form, setForm] = useState<MaterialForm>(emptyForm());
+  const [editing, setEditing] = useState<Material | null>(null);
+  const [sharing, setSharing] = useState<Material | null>(null);
+  const [shareIds, setShareIds] = useState<string[]>([]);
+  const [deleteItem, setDeleteItem] = useState<Material | null>(null);
+  const [confirmShare, setConfirmShare] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
-  const loadBatches = useCallback(async () => {
-    const { data, error: loadError } = await supabase.from("batches").select("id, name").order("name");
-    if (loadError) setError(loadError.message);
-    else { const rows = (data ?? []) as Batch[]; setBatches(rows); setBatchId(current => current || rows[0]?.id || ""); }
-  }, []);
-  const loadMaterials = useCallback(async () => {
-    if (!batchId) { setMaterials([]); setLoading(false); return; }
+  const load = useCallback(async () => {
     setLoading(true); setError("");
-    const { data, error: loadError } = await supabase.from("materials").select("id, batch_id, title, description, kind, file_path, external_url, created_at").eq("batch_id", batchId).order("created_at", { ascending: false });
-    if (loadError) setError(loadError.message);
+    const [batchResult, topicResult] = await Promise.all([
+      supabase.from("batches").select("id, name, branch, course_id, is_active").order("name"),
+      supabase.from("topics").select("id, name").order("name"),
+    ]);
+    if (batchResult.error || topicResult.error) { setError("Could not load library filters."); setLoading(false); return; }
+    const courseIds = [...new Set((batchResult.data ?? []).map(row => row.course_id))];
+    const courseResult = courseIds.length ? await supabase.from("courses").select("id, name").in("id", courseIds) : { data: [], error: null };
+    if (courseResult.error) { setError("Could not load batch courses."); setLoading(false); return; }
+    const courseNames = new Map((courseResult.data ?? []).map(row => [row.id, row.name]));
+    setBatches((batchResult.data ?? []).map(batch => ({ ...batch, courseName: courseNames.get(batch.course_id) ?? "Unknown course" })) as Batch[]);
+    setTopics((topicResult.data ?? []) as Topic[]);
+    setLoading(false);
+  }, []);
+
+  const loadMaterials = useCallback(async () => {
+    setLoading(true); setError("");
+    const { data, error: issue } = await supabase.rpc("staff_materials_library", { p_batch_id: batchFilter || null, p_search: search.trim() || null });
+    if (issue) setError("Could not load materials. Please retry.");
     else setMaterials((data ?? []) as Material[]);
     setLoading(false);
-  }, [batchId]);
-  useEffect(() => { if (profile?.role === rolePath) void loadBatches(); }, [profile?.role, rolePath, loadBatches]);
+  }, [batchFilter, search]);
+  useEffect(() => { if (profile?.role === rolePath) void load(); }, [profile?.role, rolePath, load]);
   useEffect(() => { if (profile?.role === rolePath) void loadMaterials(); }, [profile?.role, rolePath, loadMaterials]);
 
-  if (authLoading) return <><Skeleton className="mx-auto h-64 max-w-5xl"/></>;
+  if (authLoading) return <div className="mx-auto max-w-5xl space-y-4 px-4 py-8"><Skeleton className="h-16"/><Skeleton className="h-40"/></div>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== rolePath) return <Navigate to={`/${profile.role}`} replace/>;
-  const resetForm = () => { setTitle(""); setDescription(""); setKind("note"); setExternalUrl(""); setFile(null); setError(""); };
-  const startNew = () => { resetForm(); setFormOpen(true); };
-  const save = async (event: FormEvent<HTMLFormElement>) => {
+
+  const setField = <K extends keyof MaterialForm>(key: K, value: MaterialForm[K]) => setForm(current => ({ ...current, [key]: value }));
+  const startAdd = () => { setEditing(null); setForm(emptyForm()); setError(""); setFormOpen(true); };
+  const startEdit = (item: Material) => { setEditing(item); setForm({ title: item.title, description: item.description ?? "", kind: item.kind, topic_id: item.topic_id ?? "", status: item.status, external_url: item.external_url ?? "", file: null, batchIds: item.batch_ids ?? [] }); setError(""); setFormOpen(true); };
+  const saveMaterial = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError("");
-    if (!batchId) { setError("Choose a batch first."); return; }
-    if (Boolean(file) === Boolean(externalUrl.trim())) { setError("Choose either a file to upload or an external HTTPS link."); return; }
-    if (externalUrl && !externalUrl.startsWith("https://")) { setError("Links must start with https://."); return; }
-    if (file && !MIME_TYPES.includes(file.type)) { setError("Only PDF, JPEG, and PNG files are allowed."); return; }
-    if (file && file.size > MAX_FILE_SIZE) { setError("Files must be 10 MB or smaller."); return; }
-    setSaving(true);
-    let filePath: string | null = null;
-    if (file) {
-      filePath = `${batchId}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
-      const { error: uploadError } = await supabase.storage.from("materials").upload(filePath, file, { contentType: file.type, upsert: false });
-      if (uploadError) { setError(uploadError.message); setSaving(false); return; }
+    if (Boolean(form.file) === Boolean(form.external_url.trim()) && !editing) { setError("Choose either a file or an external link."); return; }
+    if (form.file && (!(["application/pdf", "image/jpeg", "image/png"].includes(form.file.type)) || form.file.size > maxFileSize)) { setError("Choose a PDF, JPG, or PNG file up to 10 MB."); return; }
+    if (form.external_url.trim() && !/^https:\/\//i.test(form.external_url.trim())) { setError("External links must use HTTPS."); return; }
+    setBusy(true);
+    const id = editing?.id ?? crypto.randomUUID();
+    let filePath = editing?.file_path ?? null;
+    let uploaded = false;
+    if (form.file) {
+      filePath = `${id}/${safeFileName(form.file.name)}`;
+      const { error: uploadIssue } = await supabase.storage.from("materials").upload(filePath, form.file, { contentType: form.file.type, upsert: false });
+      if (uploadIssue) { setError(uploadIssue.message); setBusy(false); return; }
+      uploaded = true;
     }
-    const { error: insertError } = await supabase.from("materials").insert({ batch_id: batchId, title: title.trim(), description: description.trim() || null, kind, file_path: filePath, external_url: filePath ? null : externalUrl.trim() });
-    if (insertError) {
-      if (filePath) await supabase.storage.from("materials").remove([filePath]);
-      setError(insertError.message); setSaving(false); return;
+    const values = { title: form.title.trim(), description: form.description.trim() || null, kind: form.kind, topic_id: form.topic_id || null, status: form.status, file_path: form.file ? filePath : editing ? editing.file_path : null, external_url: form.file ? null : form.external_url.trim() || (editing ? editing.external_url : null) };
+    const result = editing ? await supabase.from("materials").update(values).eq("id", id) : await supabase.from("materials").insert({ id, ...values });
+    if (result.error) {
+      if (uploaded && filePath) await supabase.storage.from("materials").remove([filePath]);
+      setError(result.error.message); setBusy(false); return;
     }
-    setSaving(false); setFormOpen(false); resetForm(); await loadMaterials();
+    if (!editing) {
+      const { error: shareIssue } = await supabase.rpc("set_material_shares", { p_material_id: id, p_batch_ids: form.batchIds });
+      if (shareIssue) { setError("Material added, but batch sharing could not be saved. Retry using Share."); setBusy(false); await loadMaterials(); return; }
+    }
+    setBusy(false); setFormOpen(false); await loadMaterials();
   };
-  const remove = async () => {
-    if (!confirmDelete) return;
-    const item = confirmDelete;
-    setDeletingId(item.id); setError("");
-    const { error: deleteError } = await supabase.from("materials").delete().eq("id", item.id);
-    if (deleteError) { setError(deleteError.message); setDeletingId(""); setConfirmDelete(null); return; }
-    if (item.file_path) {
-      const { error: storageError } = await supabase.storage.from("materials").remove([item.file_path]);
-      if (storageError) setError(`Material row deleted, but its stored file could not be removed: ${storageError.message}`);
-    }
-    setMaterials(rows => rows.filter(row => row.id !== item.id)); setDeletingId(""); setConfirmDelete(null);
+  const saveShares = async () => {
+    const removed = (sharing?.batch_ids ?? []).filter(id => !shareIds.includes(id)).length;
+    if (removed && !confirmShare) { setConfirmShare(true); return; }
+    setBusy(true); setError("");
+    const { error: issue } = await supabase.rpc("set_material_shares", { p_material_id: sharing?.id, p_batch_ids: shareIds });
+    if (issue) setError(issue.message);
+    else { setSharing(null); setConfirmShare(false); await loadMaterials(); }
+    setBusy(false);
   };
-  const openMaterial = async (item: Material) => {
-    setError("");
+  const openShare = (item: Material) => { setSharing(item); setShareIds(item.batch_ids ?? []); setConfirmShare(false); };
+  const setStatus = async (item: Material) => {
+    const { error: issue } = await supabase.from("materials").update({ status: item.status === "published" ? "draft" : "published" }).eq("id", item.id);
+    if (issue) setError(issue.message); else await loadMaterials();
+  };
+  const removeMaterial = async () => {
+    if (!deleteItem) return;
+    setRemoving(true); setError("");
+    const { error: issue } = await supabase.from("materials").delete().eq("id", deleteItem.id);
+    if (issue) { setError(issue.message); setRemoving(false); return; }
+    if (deleteItem.file_path) {
+      const { error: storageIssue } = await supabase.storage.from("materials").remove([deleteItem.file_path]);
+      if (storageIssue) setError(`Material deleted, but its file could not be removed: ${storageIssue.message}`);
+    }
+    setDeleteItem(null); setRemoving(false); await loadMaterials();
+  };
+  const view = async (item: Material) => {
     if (item.external_url) { window.open(item.external_url, "_blank", "noopener,noreferrer"); return; }
-    if (!item.file_path) { setError("This material has no file or link."); return; }
-    const fileWindow = window.open("about:blank", "_blank");
-    if (!fileWindow) { setError("Allow pop-ups to open this file."); return; }
-    fileWindow.opener = null;
-    const { data, error: signedError } = await supabase.storage.from("materials").createSignedUrl(item.file_path, 300);
-    if (signedError || !data?.signedUrl) { fileWindow.close(); setError(signedError?.message ?? "Could not create a download link."); return; }
-    fileWindow.location.href = data.signedUrl;
+    if (!item.file_path) return;
+    const { data, error: issue } = await supabase.storage.from("materials").createSignedUrl(item.file_path, 60);
+    if (issue || !data?.signedUrl) { setError("Could not create a temporary file link."); return; }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
 
-  return <><div className="mx-auto max-w-[1120px] space-y-5 px-4 py-5 md:px-6 md:py-8 lg:px-8">
-    <PageHeader title="Materials" actions={<Button onClick={startNew} disabled={!batches.length}><Plus size={20}/>Add material</Button>}/>
-    <Card><Select label="Batch" value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">Choose a batch</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</Select></Card>
-    {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]"><AlertCircle size={20}/><span className="break-words">{error}</span></p>}
-    {loading ? <div className="space-y-3">{[0,1,2].map(item => <Skeleton key={item} className="h-28 w-full"/>)}</div> : !batchId ? <EmptyState title="Choose a batch" help="Select a batch to view materials."/> : materials.length === 0 ? <EmptyState title="No materials yet" help="Upload a resource or add a secure external link." action={<Button onClick={startNew}><Plus size={20}/>Add material</Button>}/> : <div className="space-y-3">{materials.map(item => <Card key={item.id} className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><h2 className="break-words text-[18px] font-semibold">{item.title}</h2><div className="mt-2 flex flex-wrap items-center gap-2"><Badge tone="neutral">{item.kind}</Badge><span className="text-[12px] text-[var(--text-muted)]">{formatDhakaTimestamp(item.created_at)}</span></div>{item.description && <p className="mt-2 whitespace-pre-wrap break-words text-[14px] text-[var(--text-secondary)]">{item.description}</p>}</div><div className="flex gap-2"><Button variant="secondary" onClick={() => void openMaterial(item)}><Download size={18}/>Open</Button><Button variant="danger" aria-label={`Delete ${item.title}`} onClick={() => setConfirmDelete(item)}><Trash2 size={18}/></Button></div></Card>)}</div>}
-  </div>
-  <Modal open={formOpen} onOpenChange={open => { if (!open && !saving) setFormOpen(false); }} title="Add material" description="Choose one private upload or an HTTPS link." fullScreen footer={<><Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button><Button type="submit" form="material-form" loading={saving}>{saving ? "Saving…" : "Add material"}</Button></>}>
-    <form id="material-form" onSubmit={save} className="space-y-4"><Input label="Title" required value={title} onChange={event => setTitle(event.target.value)}/><label className="block text-[14px] font-medium text-[var(--text-secondary)]">Description<textarea rows={4} value={description} onChange={event => setDescription(event.target.value)} className="ds-input mt-1.5 min-h-24 w-full resize-y"/></label><Select label="Kind" value={kind} onChange={event => setKind(event.target.value as Kind)}>{kinds.map(value => <option key={value} value={value}>{value}</option>)}</Select><Input label="File (PDF, JPEG, PNG; max 10 MB)" type="file" accept="application/pdf,image/jpeg,image/png" onChange={event => setFile(event.target.files?.[0] ?? null)}/><Input label="External HTTPS link" type="url" value={externalUrl} onChange={event => setExternalUrl(event.target.value)} placeholder="https://…" helper="Provide a file or a link, not both."/>{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}</form>
-  </Modal>
-  <Modal open={!!confirmDelete} onOpenChange={open => { if (!open) setConfirmDelete(null); }} title="Delete material?" description={`Delete “${confirmDelete?.title ?? "this material"}”? This cannot be undone.`} footer={<><Button variant="secondary" onClick={() => setConfirmDelete(null)}>Cancel</Button><Button variant="danger" loading={!!deletingId} onClick={() => void remove()}>Delete material</Button></>}>{null}</Modal>
-  </>;
+  return <main className="mx-auto min-h-screen max-w-6xl space-y-5 px-4 py-5 md:px-6 md:py-8">
+    <PageHeader title="Library" subtitle="লাইব্রেরি" actions={<Button onClick={startAdd}><Plus size={18}/>Add material</Button>}/>
+    <Card className="grid gap-3 sm:grid-cols-2"><Select label="Batch" value={batchFilter} onChange={event => setBatchFilter(event.target.value)}><option value="">All batches</option>{batches.map(batch => <option key={batch.id} value={batch.id}>{batch.name} - {batch.branch ? branches[batch.branch] ?? batch.branch : "—"}</option>)}</Select><Input label="Search library" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search materials…"/></Card>
+    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--status-danger-bg)] p-3 text-sm text-[var(--status-danger-text)]"><span className="flex items-center gap-2"><AlertCircle size={18}/>{error}</span><Button variant="secondary" onClick={() => { void load(); void loadMaterials(); }}>Retry</Button></div>}
+    {loading ? <div className="grid gap-3 md:grid-cols-2">{[1,2,3,4].map(i => <Skeleton key={i} className="h-48"/>)}</div> : materials.length === 0 ? <EmptyState title="Your library is empty" help="Try another search or add a learning resource." action={<Button onClick={startAdd}><Plus size={18}/>Add material</Button>} icon={BookOpen}/> : <div className="grid gap-3 md:grid-cols-2">{materials.map(item => <Card key={item.id} className="space-y-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="break-words text-lg font-semibold text-[var(--text-primary)]">{item.title}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{item.topic_id ? topics.find(topic => topic.id === item.topic_id)?.name ?? "Topic" : "No topic"}</p></div><div className="flex shrink-0 flex-wrap justify-end gap-1.5"><Badge tone="info">{item.kind}</Badge><Badge tone={item.status === "published" ? "success" : "warning"}>{item.status === "published" ? "Published" : "Draft"}</Badge></div></div>{item.description && <p className="line-clamp-2 whitespace-pre-wrap text-sm text-[var(--text-secondary)]">{item.description}</p>}<div><p className="text-sm font-medium text-[var(--text-secondary)]">Shared with {item.share_count ?? item.batch_ids?.length ?? 0} batches</p><div className="mt-2 flex flex-wrap gap-1.5">{(item.batch_ids ?? []).map(id => { const batch = batches.find(row => row.id === id); return batch ? <span key={id} className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-1 text-xs text-[var(--text-secondary)]">{batch.name}</span> : null; })}</div></div><div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">{(item.file_path || item.external_url) && <Button variant="secondary" onClick={() => void view(item)}><ExternalLink size={16}/>View</Button>}<Button variant="secondary" onClick={() => openShare(item)}><Share2 size={16}/>Share</Button><Button variant="secondary" onClick={() => startEdit(item)}><Pencil size={16}/>Edit</Button><Button variant="secondary" onClick={() => void setStatus(item)}>{item.status === "published" ? "Unpublish" : "Publish"}</Button><Button variant="danger" aria-label={`Delete ${item.title}`} onClick={() => setDeleteItem(item)}><Trash2 size={16}/><span className="sr-only">Delete</span></Button></div></Card>)}</div>}
+    <Modal open={formOpen} onOpenChange={open => { if (!open && !busy) setFormOpen(false); }} title={editing ? "Edit material" : "Add material"} description="Build a resource for your batch library." fullScreen footer={<><Button variant="secondary" disabled={busy} onClick={() => setFormOpen(false)}>Cancel</Button><Button type="submit" form="library-form" loading={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add material"}</Button></>}>
+      <form id="library-form" onSubmit={event => void saveMaterial(event)} className="space-y-4"><Input label="Title" required value={form.title} onChange={event => setField("title", event.target.value)}/><Textarea label="Description" rows={3} value={form.description} onChange={event => setField("description", event.target.value)}/><div className="grid gap-3 sm:grid-cols-2"><Select label="Kind" value={form.kind} onChange={event => setField("kind", event.target.value as Kind)}>{kinds.map(kind => <option key={kind} value={kind}>{kind}</option>)}</Select><Select label="Topic (optional)" value={form.topic_id} onChange={event => setField("topic_id", event.target.value)}><option value="">No topic</option>{topics.map(topic => <option key={topic.id} value={topic.id}>{topic.name}</option>)}</Select></div><Input label="File (PDF, JPG, PNG · max 10 MB)" type="file" accept="application/pdf,image/jpeg,image/png" onChange={event => { setField("file", event.target.files?.[0] ?? null); if (event.target.files?.[0]) setField("external_url", ""); }}/><Input label="External link" type="url" value={form.external_url} onChange={event => { setField("external_url", event.target.value); if (event.target.value) setField("file", null); }} placeholder="https://…" helper={editing ? "Keep the existing source or select a replacement file." : "Provide a file or an external link."}/><Select label="Status" value={form.status} onChange={event => setField("status", event.target.value as MaterialForm["status"])}><option value="draft">Draft</option><option value="published">Published</option></Select>{!editing && <BatchChecklist batches={batches} selected={form.batchIds} onChange={ids => setField("batchIds", ids)}/ >}{error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-sm text-[var(--status-danger-text)]">{error}</p>}</form>
+    </Modal>
+    <Modal open={!!sharing} onOpenChange={open => { if (!open && !busy) setSharing(null); }} title="Share material" description={sharing?.title} footer={<><Button variant="secondary" disabled={busy} onClick={() => setSharing(null)}>Cancel</Button><Button loading={busy} onClick={() => void saveShares()}>{busy ? "Saving…" : "Save sharing"}</Button></>}><div className="space-y-3">{sharing && <BatchChecklist batches={batches} selected={shareIds} onChange={setShareIds}/>}</div></Modal>
+    <ConfirmDialog open={confirmShare} onOpenChange={setConfirmShare} title="Remove batch access?" description={`This removes access for ${(sharing?.batch_ids ?? []).filter(id => !shareIds.includes(id)).length} batches. The file is NOT deleted.`} onConfirm={() => { setConfirmShare(false); void saveShares(); }} loading={busy} confirmLabel="Remove access"/>
+    <ConfirmDialog open={!!deleteItem} onOpenChange={open => { if (!open && !removing) setDeleteItem(null); }} title="Delete material?" description={`Shared with ${deleteItem?.share_count ?? deleteItem?.batch_ids?.length ?? 0} batches. Deleting removes it for all of them.`} onConfirm={() => void removeMaterial()} loading={removing} confirmLabel="Delete material"/>
+  </main>;
 }
