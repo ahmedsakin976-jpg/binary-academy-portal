@@ -17,16 +17,25 @@ const branches: Record<string, string> = { muktarpara: "Muktarpara", satpai: "Sa
 const emptyForm = (): MaterialForm => ({ title: "", description: "", kind: "note", topic_id: "", status: "draft", external_url: "", file: null, batchIds: [] });
 const safeFileName = (name: string) => name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-120) || "file";
 
-function BatchChecklist({ batches, selected, onChange }: { batches: Batch[]; selected: string[]; onChange: (ids: string[]) => void }) {
+function BatchPicker({ batches, selected, onChange }: { batches: Batch[]; selected: string[]; onChange: (ids: string[]) => void }) {
   const [course, setCourse] = useState("");
+  const [searchValue, setSearchValue] = useState("");
   const courses = useMemo(() => [...new Map(batches.map(batch => [batch.course_id, batch.courseName])).entries()], [batches]);
+  const matching = batches.filter(batch => `${batch.name} ${batch.branch ? branches[batch.branch] ?? batch.branch : ""}`.toLocaleLowerCase().includes(searchValue.trim().toLocaleLowerCase()));
+  const branchNames = [...new Set(matching.map(batch => batch.branch ? branches[batch.branch] ?? batch.branch : "Other"))];
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id]);
+  const choose = (rows: Batch[], add: boolean) => onChange(add ? [...new Set([...selected, ...rows.map(batch => batch.id)])] : selected.filter(id => !rows.some(batch => batch.id === id)));
+  const renderBatch = (batch: Batch) => <label key={batch.id} className={`staff-batch-chip ${selected.includes(batch.id) ? "is-selected" : ""}`}><input type="checkbox" checked={selected.includes(batch.id)} onChange={() => toggle(batch.id)}/><span>{batch.name} - {batch.branch ? branches[batch.branch] ?? batch.branch : "—"}</span></label>;
   return <section className="staff-batch-picker">
-    <div className="staff-batch-heading"><div><h3>Share with batches</h3><p>New batches created later will not be selected automatically.</p></div><strong>{selected.length} of {batches.length} batches selected</strong></div>
-    <div className="staff-batch-shortcuts"><Button type="button" variant="ghost" onClick={() => onChange(batches.map(batch => batch.id))}>All batches</Button><Select aria-label="Course" value={course} onChange={event => setCourse(event.target.value)}><option value="">Choose course</option>{courses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select><Button type="button" variant="ghost" disabled={!course} onClick={() => onChange([...new Set([...selected, ...batches.filter(batch => batch.course_id === course).map(batch => batch.id)])])}>All batches of a course</Button><Button type="button" variant="ghost" onClick={() => onChange([])}>Clear</Button></div>
-    <div className="staff-batch-grid">{[...batches].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name)).map(batch => <label key={batch.id} className={`staff-batch-chip ${selected.includes(batch.id) ? "is-selected" : ""}`}><input type="checkbox" checked={selected.includes(batch.id)} onChange={() => toggle(batch.id)}/><span>{batch.name} - {batch.branch ? branches[batch.branch] ?? batch.branch : "—"}{!batch.is_active && <small> · Inactive</small>}</span></label>)}</div>
+    <div className="staff-batch-heading"><div><h3>Select batches</h3><p>New batches created later will not be selected automatically.</p></div><strong>{selected.length} of {batches.length} batches selected</strong></div>
+    {!!selected.length && <div className="staff-selected-batches">{batches.filter(batch => selected.includes(batch.id)).map(batch => <button type="button" key={batch.id} onClick={() => toggle(batch.id)} aria-label={`Remove ${batch.name}`}><span>{batch.name}</span><span aria-hidden="true">×</span></button>)}</div>}
+    <label className="staff-picker-search"><Search size={16}/><input aria-label="Search batches" value={searchValue} onChange={event => setSearchValue(event.target.value)} placeholder="Search batch or branch"/></label>
+    <div className="staff-batch-shortcuts"><Button type="button" variant="ghost" onClick={() => choose(batches, true)}>Select all</Button><Button type="button" variant="ghost" onClick={() => onChange([])}>Clear</Button><Select aria-label="Select all batches of a course" value={course} onChange={event => setCourse(event.target.value)}><option value="">Select course</option>{courses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select><Button type="button" variant="ghost" disabled={!course} onClick={() => choose(batches.filter(batch => batch.course_id === course), true)}>Select course batches</Button></div>
+    <div className="staff-picker-groups">{[true, false].map(active => { const rows = matching.filter(batch => batch.is_active === active); if (!rows.length) return null; return <div key={String(active)} className={!active ? "staff-inactive-group" : ""}>{!active && <h4>Inactive batches</h4>}{active && <h4>Active batches</h4>}{branchNames.map(branch => { const branchRows = rows.filter(batch => (batch.branch ? branches[batch.branch] ?? batch.branch : "Other") === branch); if (!branchRows.length) return null; const isAll = branchRows.every(batch => selected.includes(batch.id)); return <section key={`${active}-${branch}`} className="staff-picker-branch"><div><h5>{branch}</h5><button type="button" onClick={() => choose(branchRows, !isAll)}>{isAll ? "Clear" : "Select all"} in this branch</button></div><div className="staff-batch-grid">{branchRows.map(renderBatch)}</div></section>; })}</div>; })}</div>
   </section>;
 }
+
+function BatchChecklist(props: { batches: Batch[]; selected: string[]; onChange: (ids: string[]) => void }) { return <BatchPicker {...props}/>; }
 
 export default function StaffMaterials() {
   const { user, profile, loading: authLoading } = useAuth();
@@ -47,6 +56,7 @@ export default function StaffMaterials() {
   const [shareIds, setShareIds] = useState<string[]>([]);
   const [deleteItem, setDeleteItem] = useState<Material | null>(null);
   const [confirmShare, setConfirmShare] = useState(false);
+  const [pendingPublishId, setPendingPublishId] = useState("");
   const [removing, setRemoving] = useState(false);
 
   const load = useCallback(async () => {
@@ -87,6 +97,7 @@ export default function StaffMaterials() {
     if (Boolean(form.file) === Boolean(form.external_url.trim()) && !editing) { setError("Choose either a file or an external link."); return; }
     if (form.file && (!(["application/pdf", "image/jpeg", "image/png"].includes(form.file.type)) || form.file.size > maxFileSize)) { setError("Choose a PDF, JPG, or PNG file up to 10 MB."); return; }
     if (form.external_url.trim() && !/^https:\/\//i.test(form.external_url.trim())) { setError("External links must use HTTPS."); return; }
+    if (form.status === "published" && form.batchIds.length === 0 && !window.confirm("Published but not shared with any batch - students cannot see it. Continue?")) return;
     setBusy(true);
     const id = editing?.id ?? crypto.randomUUID();
     let filePath = editing?.file_path ?? null;
@@ -110,16 +121,25 @@ export default function StaffMaterials() {
     setBusy(false); setFormOpen(false); await loadMaterials();
   };
   const saveShares = async () => {
+    if (pendingPublishId && shareIds.length === 0) { setError("Select at least one batch before publishing."); return; }
     const removed = (sharing?.batch_ids ?? []).filter(id => !shareIds.includes(id)).length;
     if (removed && !confirmShare) { setConfirmShare(true); return; }
     setBusy(true); setError("");
     const { error: issue } = await supabase.rpc("set_material_shares", { p_material_id: sharing?.id, p_batch_ids: shareIds });
     if (issue) setError(issue.message);
-    else { setSharing(null); setConfirmShare(false); await loadMaterials(); }
+    else {
+      if (pendingPublishId && shareIds.length) {
+        const { error: publishIssue } = await supabase.from("materials").update({ status: "published" }).eq("id", pendingPublishId);
+        if (publishIssue) setError(publishIssue.message);
+        setPendingPublishId("");
+      }
+      setSharing(null); setConfirmShare(false); await loadMaterials();
+    }
     setBusy(false);
   };
   const openShare = (item: Material) => { setSharing(item); setShareIds(item.batch_ids ?? []); setConfirmShare(false); };
   const setStatus = async (item: Material) => {
+    if (item.status === "draft" && (item.share_count ?? item.batch_ids?.length ?? 0) === 0) { setPendingPublishId(item.id); openShare(item); return; }
     const { error: issue } = await supabase.from("materials").update({ status: item.status === "published" ? "draft" : "published" }).eq("id", item.id);
     if (issue) setError(issue.message); else await loadMaterials();
   };
