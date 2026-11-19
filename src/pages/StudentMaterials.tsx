@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Navigate } from "react-router-dom";
 import { ArrowUpRight, BookOpen, Download, ExternalLink, File, FileText, Image as ImageIcon, Link2, Search, Sparkles } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { useStudentPortal } from "@/student/StudentPortal";
 import { Button, PageHeader } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 import "@/components/student/student-materials.css";
@@ -14,18 +15,21 @@ const isNew = (item: Material) => Date.now() - new Date(item.created_at).getTime
 
 export default function StudentMaterials() {
   const { user, profile } = useAuth();
+  const { data } = useStudentPortal();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const batchIds = useMemo(() => [...new Set(data.enrollments.map(enrollment => enrollment.batch_id))], [data.enrollments]);
 
   useEffect(() => {
     if (profile?.role !== "student") return;
     let active = true;
     const load = async () => {
       setLoading(true); setError("");
-      const { data: rows, error: loadError } = await supabase.rpc("student_materials");
+      if (!batchIds.length) { setMaterials([]); setLoading(false); return; }
+      const { data: rows, error: loadError } = await supabase.from("materials").select("id, batch_id, title, description, kind, file_path, external_url, created_at").in("batch_id", batchIds).order("created_at", { ascending: false });
       if (!active) return;
       if (loadError) setError(loadError.message);
       else setMaterials((rows ?? []) as Material[]);
@@ -33,7 +37,7 @@ export default function StudentMaterials() {
     };
     void load();
     return () => { active = false; };
-  }, [profile?.role]);
+  }, [profile?.role, batchIds]);
 
   const filtered = materials.filter(item => (kindFilter === "all" || item.kind === kindFilter) && item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const newItems = filtered.filter(isNew);
