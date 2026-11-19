@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Navigate } from "react-router-dom";
-import { Download, ExternalLink, Search } from "lucide-react";
+import { ArrowUpRight, BookOpen, Download, ExternalLink, File, FileText, Image as ImageIcon, Link2, Search, Sparkles } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useStudentPortal } from "@/student/StudentPortal";
-import { Badge, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "@/components/design-system";
-import { formatDhakaTimestamp } from "@/lib/dhakaDate";
+import { Button, PageHeader } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
+import "@/components/student/student-materials.css";
 
 type Kind = "note" | "pdf" | "question" | "video" | "link";
 type Material = { id: string; batch_id: string; title: string; description: string | null; kind: Kind; file_path: string | null; external_url: string | null; created_at: string };
 const kinds: Kind[] = ["note", "pdf", "question", "video", "link"];
+const formatter = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" });
+const isNew = (item: Material) => Date.now() - new Date(item.created_at).getTime() <= 7 * 24 * 60 * 60 * 1000;
 
 export default function StudentMaterials() {
   const { user, profile } = useAuth();
@@ -38,14 +40,8 @@ export default function StudentMaterials() {
   }, [profile?.role, batchIds]);
 
   const filtered = materials.filter(item => (kindFilter === "all" || item.kind === kindFilter) && item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  const grouped = data.enrollments.reduce<{ batchId: string; batchName: string; items: Material[] }[]>((groups, enrollment) => {
-    const items = filtered.filter(material => material.batch_id === enrollment.batch_id);
-    if (!items.length) return groups;
-    const found = groups.find(group => group.batchId === enrollment.batch_id);
-    if (found) { found.items.push(...items); return groups; }
-    groups.push({ batchId: enrollment.batch_id, batchName: enrollment.batchName, items });
-    return groups;
-  }, []);
+  const newItems = filtered.filter(isNew);
+  const earlierItems = filtered.filter(item => !isNew(item));
 
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "student") return <Navigate to={`/${profile.role}`} replace/>;
@@ -60,10 +56,24 @@ export default function StudentMaterials() {
     if (signedError || !signedData?.signedUrl) { fileWindow.close(); setError(signedError?.message ?? "Could not create a download link."); return; }
     fileWindow.location.href = signedData.signedUrl;
   };
-  return <div className="space-y-5">
-    <PageHeader title="Materials"/>
-    <Card className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]"><div className="relative"><Search size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"/><Input aria-label="Search materials by title" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by title" className="pl-10"/></div><Select aria-label="Filter materials by kind" value={kindFilter} onChange={event => setKindFilter(event.target.value)}><option value="all">All kinds</option>{kinds.map(value => <option key={value} value={value}>{value}</option>)}</Select></Card>
-    {error && <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-[14px] text-[var(--status-danger-text)]">{error}</p>}
-    {loading ? <div className="space-y-3">{[0,1,2].map(item => <Skeleton key={item} className="h-36 w-full"/>)}</div> : !filtered.length ? <EmptyState title="No materials found" help="Try another search or kind filter."/> : <div className="space-y-5">{grouped.map(group => <section key={group.batchId} className="space-y-3"><h2 className="text-[18px] font-semibold text-[var(--text-primary)]">{group.batchName}</h2>{group.items.map(item => <Card key={item.id} className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><h3 className="break-words text-[17px] font-semibold">{item.title}</h3><div className="mt-2 flex flex-wrap items-center gap-2"><Badge tone="neutral">{item.kind}</Badge><span className="text-[12px] text-[var(--text-muted)]">{formatDhakaTimestamp(item.created_at)}</span></div>{item.description && <p className="mt-2 whitespace-pre-wrap break-words text-[14px] text-[var(--text-secondary)]">{item.description}</p>}</div><button type="button" onClick={() => void openMaterial(item)} className="ds-button ds-button-secondary">{item.external_url ? <ExternalLink size={18}/> : <Download size={18}/>}Open</button></Card>)}</section>)}</div>}
-  </div>;
+  const card = (item: Material, index: number) => {
+    const kind = item.kind.toLowerCase();
+    const tile = kind === "pdf" ? "rose" : kind === "image" ? "amber" : kind === "link" || item.external_url ? "sky" : "slate";
+    const Icon = kind === "pdf" ? FileText : kind === "image" ? ImageIcon : kind === "link" || item.external_url ? Link2 : File;
+    return <article key={item.id} className="student-library-card" style={{ "--card-index": Math.min(index, 5) } as CSSProperties}>
+      <div className={`student-library-icon student-library-icon-${tile}`}><Icon size={23} strokeWidth={1.8}/></div>
+      <div className="student-library-content"><div className="student-library-title-row"><h3>{item.title}</h3>{isNew(item) && <span className="student-library-new"><Sparkles size={13}/>New</span>}</div>
+        <div className="student-library-meta"><span className={`student-library-topic student-library-topic-${tile}`}>{item.kind}</span><span>Shared {formatter.format(new Date(item.created_at))}</span></div>
+        {item.description && <p className="student-library-description">{item.description}</p>}
+        <Button variant="secondary" className="student-library-open" onClick={() => void openMaterial(item)}>{item.external_url ? <ExternalLink size={17}/> : <Download size={17}/>}Open<ArrowUpRight size={16} className="student-library-arrow"/></Button>
+      </div>
+    </article>;
+  };
+  return <main className="student-materials-page">
+    <PageHeader title="Materials" subtitle="পড়ার উপকরণ"/>
+    <section className="student-library-banner" aria-label="Library overview"><span className="student-library-banner-mark"><BookOpen size={21}/></span><div className="student-library-stats"><span><strong>{materials.length}</strong> files</span><span><strong>{materials.filter(isNew).length}</strong> new this week</span></div></section>
+    <div className="student-library-toolbar"><label className="student-library-search"><Search size={19} aria-hidden="true"/><input aria-label="Search materials by title" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your library"/></label><div className="student-library-chips" role="group" aria-label="Filter materials by topic">{[{ value: "all", label: "All" }, ...kinds.map(kind => ({ value: kind, label: kind.charAt(0).toUpperCase() + kind.slice(1) }))].map(topic => <button key={topic.value} type="button" aria-pressed={kindFilter === topic.value} onClick={() => setKindFilter(topic.value)}>{topic.label}</button>)}</div></div>
+    {error && <div role="alert" className="student-library-error"><span>{error}</span><Button variant="secondary" onClick={() => window.location.reload()}>Retry</Button></div>}
+    {loading ? <div className="student-library-grid" aria-label="Loading materials">{[0,1,2,3,4,5].map(item => <div key={item} className="student-library-skeleton"><span/><div><i/><i/><b/></div></div>)}</div> : error ? null : !filtered.length ? <div className="student-library-empty"><svg viewBox="0 0 120 100" role="img" aria-label="An open book with a sparkle"><path d="M14 30c17-7 31-4 46 6v48c-15-10-29-13-46-6zM106 30c-17-7-31-4-46 6v48c15-10 29-13 46-6z" fill="#F0FDFA" stroke="#0F766E" strokeWidth="3" strokeLinejoin="round"/><path d="M60 36v48M25 42c8-2 15-1 22 2M95 42c-8-2-15-1-22 2" fill="none" stroke="#0369A1" strokeWidth="3" strokeLinecap="round"/><path d="m88 11 2.5 7.5L98 21l-7.5 2.5L88 31l-2.5-7.5L78 21l7.5-2.5z" fill="#B45309"/></svg><h2>No materials yet. Your teacher will share notes here.</h2></div> : <div className="student-library-sections">{newItems.length > 0 && <section><h2>New this week</h2><div className="student-library-grid">{newItems.map(card)}</div></section>}{earlierItems.length > 0 && <section><h2>Earlier</h2><div className="student-library-grid">{earlierItems.map((item, index) => card(item, index))}</div></section>}</div>}
+  </main>;
 }
