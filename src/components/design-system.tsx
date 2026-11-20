@@ -32,7 +32,7 @@ export function Toggle({ checked, onChange, label, disabled = false }: { checked
 }
 
 export function Card({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={cn("ds-card dark:border-white/10 dark:bg-slate-900/80 dark:backdrop-blur-xl", className)}>{(title || action) && <header className="mb-4 flex items-center justify-between gap-3"><h2 className="text-[20px] font-semibold text-[var(--text-primary)]">{title}</h2>{action}</header>}{children}</section>;
+  return <section className={cn("ds-card transform-gpu [transform-style:preserve-3d] shadow-[0_2px_0_var(--border),0_8px_20px_rgba(15,23,42,0.06)] transition-[transform,box-shadow] duration-300 ease-out hover:[transform:perspective(1200px)_translateY(-3px)_translateZ(2px)] hover:shadow-[0_3px_0_var(--border),0_16px_30px_rgba(15,23,42,0.12)] motion-reduce:transition-none dark:border-white/10 dark:bg-slate-900/80 dark:backdrop-blur-xl", className)}>{(title || action) && <header className="mb-4 flex items-center justify-between gap-3"><h2 className="text-[20px] font-semibold text-[var(--text-primary)]">{title}</h2>{action}</header>}{children}</section>;
 }
 export type BadgeTone = "success" | "warning" | "danger" | "info" | "neutral";
 export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) { return <span className={`ds-badge status-${tone} dark:border dark:border-white/10`}>{children}</span>; }
