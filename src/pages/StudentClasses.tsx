@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { BookOpen, CalendarDays, ChevronDown, Clock3, ExternalLink, PlayCircle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -11,9 +11,11 @@ type Platform = "zoom" | "meet" | "youtube" | "other" | "offline";
 type Chapter = { id: string; name: string; sort_order: number };
 type Topic = { id: string; name: string; sort_order: number };
 type Session = { id: string; batch_id: string; chapter_id: string | null; topic_id: string | null; title: string; starts_at: string; duration_minutes: number; platform: Platform; join_url: string | null; recording_url: string | null; note: string | null; chapter: Chapter | Chapter[] | null; topic: Topic | Topic[] | null };
+type SharedRecording = { id: string; title: string; starts_at: string; recording_url: string; note: string | null; shared_at: string; is_new: boolean };
 
 const one = <T,>(value: T | T[] | null): T | null => Array.isArray(value) ? value[0] ?? null : value;
 const durationLabel = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+const sharedClassDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export default function StudentClasses() {
   const { user, profile } = useAuth();
@@ -23,10 +25,23 @@ export default function StudentClasses() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sharedRecordings, setSharedRecordings] = useState<SharedRecording[]>([]);
+  const [sharedLoading, setSharedLoading] = useState(true);
+  const [sharedError, setSharedError] = useState("");
   const [now, setNow] = useState(Date.now());
   const batchIds = useMemo(() => [...new Set(data.enrollments.map(enrollment => enrollment.batch_id))], [data.enrollments]);
 
+  const loadSharedRecordings = useCallback(async () => {
+    setSharedLoading(true);
+    setSharedError("");
+    const { data: rows, error: loadError } = await supabase.rpc("student_shared_recordings");
+    if (loadError) setSharedError(loadError.message);
+    else setSharedRecordings((rows ?? []) as SharedRecording[]);
+    setSharedLoading(false);
+  }, []);
+
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { if (profile?.role === "student") void loadSharedRecordings(); }, [profile?.role, loadSharedRecordings]);
 
   useEffect(() => {
     if (profile?.role !== "student") return;
@@ -101,5 +116,6 @@ export default function StudentClasses() {
         {session.platform !== "offline" && session.join_url && <a href={session.join_url} target="_blank" rel="noopener noreferrer" className={`ds-button ${joinProminent ? "ds-button-primary" : "ds-button-secondary"}`}><ExternalLink size={18}/>Join</a>}
       </div>{session.note && <p className="whitespace-pre-wrap break-words border-t border-[var(--border)] pt-3 text-[14px] text-[var(--text-secondary)]">{session.note}</p>}</Card>;
     })}</div>}
-  </div>;
+  {sharedLoading ? <section className="space-y-3" aria-label="Loading shared recordings"><Skeleton className="h-7 w-56"/>{[0, 1].map(item => <Skeleton key={item} className="h-28 w-full rounded-2xl"/>)}</section> : sharedError ? <section className="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-[var(--status-danger-text)]" aria-labelledby="shared-recordings-title"><h2 id="shared-recordings-title" className="font-semibold">Recordings from other batches</h2><p role="alert" className="mt-2 text-sm">{sharedError}</p><button type="button" onClick={() => void loadSharedRecordings()} className="ds-button ds-button-secondary mt-3">Retry</button></section> : sharedRecordings.length > 0 ? <section className="space-y-3" aria-labelledby="shared-recordings-title"><header><h2 id="shared-recordings-title" className="text-lg font-bold text-[var(--text-primary)]">Recordings from other batches</h2><p className="text-xs text-[var(--text-secondary)]">অন্য ব্যাচের রেকর্ডিং</p></header><div className="space-y-3">{sharedRecordings.map(recording => <Card key={recording.id} className="flex flex-col gap-4 sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-start gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--student-accent-soft)] text-[var(--student-accent)]"><PlayCircle size={23}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-semibold text-[var(--text-primary)]">{recording.title}</h3>{recording.is_new && <Badge tone="info">New</Badge>}</div><p className="mt-1 text-sm text-[var(--text-secondary)]">Class date {sharedClassDate.format(new Date(recording.starts_at))}</p>{recording.note && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--text-secondary)]">{recording.note}</p>}</div></div><a href={recording.recording_url} target="_blank" rel="noopener noreferrer" className="ds-button ds-button-primary w-full sm:w-auto"><PlayCircle size={18}/>Watch recording</a></Card>)}</div></section> : null}
+</div>;
 }
