@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Check, LoaderCircle, Plus, X } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, Check, LoaderCircle, Plus, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton, StatCard } from "@/components/design-system";
+import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton, StatCard, Textarea } from "@/components/design-system";
+import { showSuccess } from "@/utils/toast";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type EnrollmentStatus = "active" | "completed" | "dropped";
@@ -14,12 +15,15 @@ type Batch = { id: string; name: string; branch: Branch | null; course_id: strin
 type Enrollment = { id: string; batch_id: string; course_id: string; total_fee: number; discount: number; status: EnrollmentStatus; enrolled_on: string | null };
 type Balance = { enrollment_id: string; payable: number; paid: number; due: number };
 type Payment = { id: string; enrollment_id: string; amount: number; method: Method; trx_id: string | null; status: PaymentStatus; submitted_at: string; note: string | null };
+type TransferPreview = { student: string; student_code: string; from_batch: string; from_branch: string; to_batch: string; to_branch: string; can_move: boolean; problems: string[]; attendance_records_staying_in_old_batch: number; open_quizzes_in_old_batch_student_will_lose: number; materials_student_will_lose_access_to: number; fees_changed: boolean };
+type TransferHistory = { moved_at: string; from_batch: string; to_batch: string; reason: string };
 const branchLabels: Record<Branch, string> = { muktarpara: "Muktarpara", satpai: "Satpai", online: "Online" };
+const transferDate = (value: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
 const statusLabels: Record<EnrollmentStatus, string> = { active: "Active", completed: "Completed", dropped: "Dropped" };
 const paymentStatusColors: Record<PaymentStatus, string> = { pending: "bg-amber-50 text-amber-800", approved: "bg-emerald-50 text-emerald-700", rejected: "bg-red-50 text-red-700" };
 const methodLabels: Record<Method, string> = { cash: "Cash", bkash: "bKash", nagad: "Nagad" };
 
-export default function StudentEnrollments({ studentId, studentBranch }: { studentId: string; studentBranch: Branch | null }) {
+export default function StudentEnrollments({ studentId, studentBranch, onTransferred }: { studentId: string; studentBranch: Branch | null; onTransferred?: () => void }) {
   const { user } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -43,6 +47,16 @@ export default function StudentEnrollments({ studentId, studentBranch }: { stude
   const [paymentNote, setPaymentNote] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [paymentSaving, setPaymentSaving] = useState(false);
+  const [transferEnrollment, setTransferEnrollment] = useState<Enrollment | null>(null);
+  const [transferBatchId, setTransferBatchId] = useState("");
+  const [transferReason, setTransferReason] = useState("");
+  const [transferPreview, setTransferPreview] = useState<TransferPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [transferError, setTransferError] = useState("");
+  const [transferSaving, setTransferSaving] = useState(false);
+  const [transferHistory, setTransferHistory] = useState<TransferHistory[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -73,6 +87,35 @@ export default function StudentEnrollments({ studentId, studentBranch }: { stude
     setLoading(false);
   }, [studentId]);
   useEffect(() => { void load(); }, [load]);
+  const loadTransferHistory = useCallback(async () => {
+    setHistoryLoading(true); setHistoryError("");
+    const { data, error: historyIssue } = await supabase.rpc("admin_student_transfers", { p_student_id: studentId });
+    if (historyIssue) setHistoryError(historyIssue.message);
+    else setTransferHistory((data ?? []) as TransferHistory[]);
+    setHistoryLoading(false);
+  }, [studentId]);
+  useEffect(() => { void loadTransferHistory(); }, [loadTransferHistory]);
+  const loadTransferPreview = async (enrollment: Enrollment, newBatchId: string) => {
+    setTransferBatchId(newBatchId); setTransferPreview(null); setTransferError("");
+    if (!newBatchId) return;
+    setPreviewLoading(true);
+    const { data, error: previewIssue } = await supabase.rpc("admin_transfer_preview", { p_enrollment_id: enrollment.id, p_new_batch_id: newBatchId });
+    if (previewIssue) setTransferError(previewIssue.message);
+    else setTransferPreview(data as TransferPreview);
+    setPreviewLoading(false);
+  };
+  const beginTransfer = (enrollment: Enrollment) => {
+    setTransferEnrollment(enrollment); setTransferBatchId(""); setTransferReason(""); setTransferPreview(null); setTransferError("");
+  };
+  const moveStudent = async () => {
+    if (!transferEnrollment || !transferBatchId || transferReason.trim().length < 3 || !transferPreview?.can_move) return;
+    setTransferSaving(true); setTransferError("");
+    const { error: moveIssue } = await supabase.rpc("admin_transfer_student", { p_enrollment_id: transferEnrollment.id, p_new_batch_id: transferBatchId, p_reason: transferReason.trim() });
+    if (moveIssue) { setTransferError(moveIssue.message); setTransferSaving(false); return; }
+    setTransferEnrollment(null); setTransferSaving(false); showSuccess("Student moved to the new batch.");
+    await Promise.all([load(), loadTransferHistory()]);
+    onTransferred?.();
+  };
 
   const activeBatches = useMemo(() => batches.filter(batch => batch.is_active), [batches]);
   const selectedBatch = activeBatches.find(batch => batch.id === batchId);
@@ -189,6 +232,7 @@ export default function StudentEnrollments({ studentId, studentBranch }: { stude
                   <span className="font-bold">৳{balance?.due?.toLocaleString() ?? "—"}</span>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Enrolled {enrollment.enrolled_on || "—"}</p>
+                {enrollment.status === "active" && <Button type="button" variant="secondary" className="mt-3 w-full" onClick={() => beginTransfer(enrollment)}><ArrowLeftRight size={17}/>Move to another batch</Button>}
                 <button type="button" onClick={() => beginPayment(enrollment.id)} disabled={!balance || Number(balance.due) <= 0} className="mt-3 min-h-11 w-full rounded-xl border border-blue-200 text-sm font-bold text-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{recordingId === enrollment.id ? "Cancel payment" : "Record Payment"}</button>
                 {recordingId === enrollment.id && <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -239,6 +283,19 @@ export default function StudentEnrollments({ studentId, studentBranch }: { stude
           })}
         </div>
       )}
+      <section className="mt-6 border-t border-slate-200 pt-5">
+        <h3 className="font-bold">Batch history</h3>
+        {historyLoading ? <div className="mt-3 space-y-2"><Skeleton className="h-16 w-full"/><Skeleton className="h-16 w-full"/></div> : historyError ? <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{historyError}<button type="button" onClick={() => void loadTransferHistory()} className="ml-3 min-h-11 underline">Retry</button></div> : transferHistory.length > 0 ? <ol className="mt-3 space-y-3 border-l-2 border-blue-100 pl-4">{transferHistory.map((item, index) => <li key={`${item.moved_at}-${index}`} className="relative rounded-xl bg-slate-50 p-3"><span className="absolute -left-[1.42rem] top-4 h-3 w-3 rounded-full border-2 border-white bg-blue-500"/><p className="text-xs font-semibold text-slate-500">{transferDate(item.moved_at)}</p><p className="mt-1 font-semibold">{item.from_batch} → {item.to_batch}</p><p className="mt-1 break-words text-sm text-slate-600">{item.reason}</p></li>)}</ol> : null}
+      </section>
+      <Modal open={!!transferEnrollment} onOpenChange={open => { if (!open && !transferSaving) setTransferEnrollment(null); }} title="Move to another batch" description="Preview the impact before moving this student." fullScreen footer={<><Button type="button" variant="secondary" disabled={transferSaving} onClick={() => setTransferEnrollment(null)}>Cancel</Button><Button type="button" loading={transferSaving} disabled={!transferPreview?.can_move || transferReason.trim().length < 3 || previewLoading} onClick={() => void moveStudent()}>Move student</Button></>}>
+        <div className="space-y-4">
+          <Select label="New batch" required value={transferBatchId} onChange={event => { if (transferEnrollment) void loadTransferPreview(transferEnrollment, event.target.value); }}>
+            <option value="">Choose an active batch</option>{activeBatches.filter(batch => batch.course_id === transferEnrollment?.course_id && batch.id !== transferEnrollment?.batch_id).map(batch => <option key={batch.id} value={batch.id}>{batch.name} - {batch.branch ? branchLabels[batch.branch] : "Branch not set"}</option>)}
+          </Select>
+          <div><Textarea label="Reason" required minLength={3} value={transferReason} onChange={event => setTransferReason(event.target.value)} placeholder="Why is this student moving?"/><div className="mt-2 flex flex-wrap gap-2">{["Time clash", "Branch change", "Teacher/section preference", "Other"].map(value => <button key={value} type="button" onClick={() => setTransferReason(value)} className="min-h-10 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50">{value}</button>)}</div></div>
+          {previewLoading ? <div className="space-y-3" aria-label="Loading transfer preview"><Skeleton className="h-24 w-full rounded-2xl"/><Skeleton className="h-20 w-full rounded-2xl"/></div> : transferError ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{transferError}<button type="button" onClick={() => transferEnrollment && void loadTransferPreview(transferEnrollment, transferBatchId)} className="ml-3 min-h-11 underline">Retry</button></div> : transferPreview && <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4"><p className="break-words font-bold">{transferPreview.student} ({transferPreview.student_code}) : {transferPreview.from_batch} ({transferPreview.from_branch}) → {transferPreview.to_batch} ({transferPreview.to_branch})</p><div className="grid gap-2 text-xs text-slate-600"><p>{transferPreview.attendance_records_staying_in_old_batch} attendance records stay in the old batch</p><p>{transferPreview.open_quizzes_in_old_batch_student_will_lose} open quizzes will no longer be available</p><p>{transferPreview.materials_student_will_lose_access_to} materials will no longer be available</p></div><p className="rounded-lg bg-emerald-50 p-2 text-sm font-semibold text-emerald-800">Fees and payments are not changed</p>{!transferPreview.can_move && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{transferPreview.problems.map((problem, index) => <p key={`${problem}-${index}`}>{problem}</p>)}</div>}</div>}
+        </div>
+      </Modal>
     </section>
   );
 }

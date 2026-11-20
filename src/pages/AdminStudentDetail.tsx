@@ -219,7 +219,7 @@ export default function AdminStudentDetail() {
 
             {tab === "enrollment" && (
               <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-6 shadow-sm border border-slate-100 dark:border-white/10">
-                <StudentEnrollments studentId={student.id} studentBranch={student.branch}/>
+                <StudentEnrollments studentId={student.id} studentBranch={student.branch} onTransferred={() => { void detailQuery.refetch(); }}/>
               </div>
             )}
 
