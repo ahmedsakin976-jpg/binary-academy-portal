@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import "@/components/staff-materials-library.css";
 
 type Kind = "note" | "pdf" | "question" | "video" | "link";
-type Batch = { id: string; name: string; branch: string | null; course_id: string; is_active: boolean; courseName: string };
+export type Batch = { id: string; name: string; branch: string | null; course_id: string; is_active: boolean; courseName: string };
 type Topic = { id: string; name: string };
 type Material = { id: string; title: string; description: string | null; kind: Kind; file_path: string | null; external_url: string | null; status: "draft" | "published"; topic_id: string | null; share_count: number; batch_ids: string[]; created_at?: string };
 type MaterialForm = { title: string; description: string; kind: Kind; topic_id: string; status: "draft" | "published"; external_url: string; file: File | null; batchIds: string[] };
@@ -17,7 +17,7 @@ const branches: Record<string, string> = { muktarpara: "Muktarpara", satpai: "Sa
 const emptyForm = (): MaterialForm => ({ title: "", description: "", kind: "note", topic_id: "", status: "draft", external_url: "", file: null, batchIds: [] });
 const safeFileName = (name: string) => name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-120) || "file";
 
-function BatchPicker({ batches, selected, onChange }: { batches: Batch[]; selected: string[]; onChange: (ids: string[]) => void }) {
+export function BatchPicker({ batches, selected, onChange }: { batches: Batch[]; selected: string[]; onChange: (ids: string[]) => void }) {
   const [course, setCourse] = useState("");
   const [searchValue, setSearchValue] = useState("");
   const courses = useMemo(() => [...new Map(batches.map(batch => [batch.course_id, batch.courseName])).entries()], [batches]);
