@@ -285,7 +285,7 @@ export default function StaffQuizzes() {
 
           {/* The Actual Question Editor Component */}
           <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
-             <QuizQuestionEditor key={selected.id} quizId={selected.id}/>
+             <QuizQuestionEditor key={selected.id} quizId={selected.id} poolMode={selected.questions_to_ask != null} locked={(attemptCounts[selected.id] ?? 0) > 0}/>
           </div>
           
           {/* Question Distribution Info */}
