@@ -6,14 +6,15 @@ import { QuizLockZone } from "@/components/quiz/QuizLockZone";
 import { supabase } from "@/lib/supabase";
 import "@/components/quiz/quiz-player.css";
 
-type Question = { id: string; question: string; option_a: string; option_b: string; option_c: string; option_d: string; marks: number };
+type Question = { id: string; question: string; option_a: string; option_b: string; option_c: string; option_d: string; seconds: number; is_bonus: boolean; marks: number };
 type NextResponse = { done: true } | { done: false; index: number; total: number; seconds_left: number; question: Question };
 const letters = ["a", "b", "c", "d"] as const;
 const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-const QuizTimer = memo(function QuizTimer({ deadline }: { deadline: number }) {
+const QuizTimer = memo(function QuizTimer({ deadline, secondsAllowed }: { deadline: number; secondsAllowed: number }) {
   const timeRef = useRef<HTMLSpanElement>(null);
-  const [seconds, setSeconds] = useState(0);
+  const [seconds, setSeconds] = useState(secondsAllowed);
+  const [remaining, setRemaining] = useState(secondsAllowed);
   useEffect(() => {
     let frame = 0;
     let lastUpdate = 0;
@@ -22,7 +23,7 @@ const QuizTimer = memo(function QuizTimer({ deadline }: { deadline: number }) {
         const left = Math.max(0, (deadline - performance.now()) / 1000);
         const shown = Math.ceil(left);
         if (timeRef.current) timeRef.current.textContent = String(shown);
-        timeRef.current?.parentElement?.style.setProperty("--timer-progress", `${Math.max(0, Math.min(1, left / 60))}`);
+        setRemaining(previous => Math.abs(previous - left) > 0.08 ? left : previous);
         setSeconds(previous => previous === shown ? previous : shown);
         lastUpdate = now;
       }
@@ -31,8 +32,11 @@ const QuizTimer = memo(function QuizTimer({ deadline }: { deadline: number }) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [deadline]);
-  return <div className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 tabular-nums ${seconds <= 5 ? "border-[var(--border-strong)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] quiz-timer-critical" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"}`} aria-label={`${seconds} seconds remaining`}>
-    <Clock size={18} aria-hidden="true"/><span ref={timeRef} className="min-w-[2ch] text-center text-xl font-bold">{seconds}</span><span className="text-xs font-medium">sec</span>
+  return <div className="flex min-w-[150px] flex-col gap-1" aria-label={`${seconds} seconds remaining`}>
+    <div className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 tabular-nums ${seconds <= 5 ? "border-[var(--border-strong)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] quiz-timer-critical" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"}`}>
+      <Clock size={18} aria-hidden="true"/><span ref={timeRef} className="min-w-[2ch] text-center text-xl font-bold">{seconds}</span><span className="text-xs font-medium">sec</span>
+    </div>
+    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--student-track)]" role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={secondsAllowed} aria-valuenow={Math.ceil(remaining)}><div className="h-full rounded-full bg-[var(--student-teal-700)] transition-[width] duration-200 ease-out" style={{ width: `${Math.max(0, Math.min(1, remaining / secondsAllowed)) * 100}%` }}/></div>
   </div>;
 });
 
@@ -282,14 +286,14 @@ export default function StudentQuizPlay() {
 
   if (!attemptId) return <Navigate to="/student/quizzes" replace/>;
 
-  return <QuizLockZone enabled={!!current} studentCode={studentCode}><main className="quiz-player flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-subtle)] text-[var(--text-primary)] [touch-action:manipulation]" style={{ WebkitTextSizeAdjust: "100%" }}>
+  return <QuizLockZone enabled={!!current} studentCode={studentCode}><main className="student-theme quiz-player flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[var(--student-page)] text-[var(--student-ink)] [touch-action:manipulation]" style={{ WebkitTextSizeAdjust: "100%" }}>
     <header className="z-10 shrink-0 border-b border-[var(--border)] bg-[var(--surface)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"><Zap size={16} className="shrink-0 text-[var(--accent-600)]"/><span>{current ? `${current.index} / ${current.total}` : "Loading quiz"}</span></div>
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"><Zap size={16} className="shrink-0 text-[var(--accent-600)]"/><span>{current ? `Question ${current.index} of ${current.total}` : "Loading quiz"}</span></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={current?.total ?? 0} aria-valuenow={current?.index ?? 0}><div className="h-full origin-left rounded-full bg-[var(--accent-600)] transition-transform duration-300" style={{ transform: `scaleX(${current ? Math.max(0, Math.min(1, current.index / current.total)) : 0})` }}/></div>
         </div>
-        {current && <QuizTimer deadline={deadline}/>}
+        {current && <div className="flex shrink-0 flex-col items-center gap-1"><QuizTimer key={current.question.id} deadline={deadline} secondsAllowed={current.question.seconds}/><p className="text-[11px] font-medium text-[var(--student-muted)]">You have {current.question.seconds} seconds</p></div>}
       </div>
       <p id="quiz-timer-announcement" className="sr-only" aria-live="polite" aria-atomic="true"/>
     </header>
@@ -298,8 +302,9 @@ export default function StudentQuizPlay() {
     {retrying && !error && <p className="shrink-0 px-4 py-1 text-center text-xs text-[var(--text-secondary)]">Reconnecting...</p>}
     <section className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6">
       <div className="mx-auto flex min-h-full w-full max-w-4xl items-center">
-        {current && !transitioning ? <article key={current.question.id} className="quiz-question-card w-full break-words rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 opacity-100 animate-[quiz-enter_120ms_ease-out] sm:p-6">
-          <h1 className="break-words text-lg font-semibold leading-[1.5] text-[var(--text-primary)] min-[640px]:text-xl">{current.question.question}</h1>
+        {current && !transitioning ? <article key={current.question.id} className={`quiz-question-card w-full break-words rounded-2xl border bg-white p-4 opacity-100 animate-[quiz-enter_120ms_ease-out] sm:p-6 ${current.question.is_bonus ? "border-amber-400" : "border-[var(--border)]"}`}>
+          {current.question.is_bonus && <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-200 px-3 py-1.5 text-sm font-bold text-amber-950"><span aria-hidden="true">★</span><span>Bonus</span><span className="font-semibold">worth {current.question.marks} {current.question.marks === 1 ? "mark" : "marks"}</span></div>}
+          <h1 className="break-words text-lg font-semibold leading-[1.5] text-[var(--student-ink)] min-[640px]:text-xl">{current.question.question}</h1>
         </article> : <div className="w-full space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"><Skeleton className="h-5 w-4/5"/><Skeleton className="h-5 w-full"/><Skeleton className="h-5 w-2/3"/></div>}
       </div>
     </section>
