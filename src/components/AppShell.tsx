@@ -20,7 +20,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const isQuizPlayer = pathname.startsWith("/student/quizzes/play/");
 
   return <NavigationGuardContext.Provider value={registerNavigationGuard}>
-    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student" : ""}`}>
+    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student" : ""} ${isAdmin ? "app-shell-admin" : ""}`}>
       {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
       {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
       {isStudent && !isQuizPlayer && <StudentNavigation/>}
