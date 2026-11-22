@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, ArrowRight, Calendar, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, MessageSquare, Phone, RefreshCw, Users, UserPlus, Wallet, Activity, X, TrendingUp, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { DonutChart, HorizontalBars } from "@/components/charts";
 import { AdminStudentAcademicTabs } from "@/pages/AdminStudentAcademicTabs";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import "@/components/dashboard/dashboard.css";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Tab = "overview" | "finance" | "students" | "academics";
@@ -26,6 +27,19 @@ function formatTimeDhaka(iso: string) { return new Date(iso).toLocaleTimeString(
 function relativeTime(iso: string) { const d = new Date(iso).getTime(); const now = Date.now(); const diff = now - d; const minutes = Math.floor(diff / 60000); if (minutes < 1) return "just now"; if (minutes < 60) return `${minutes} min ago`; const hours = Math.floor(diff / 3600000); if (hours < 24) return `${hours} hr ago`; const days = Math.floor(diff / 86400000); return `${days} day${days > 1 ? "s" : ""} ago`; }
 function greeting() { const hour = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }).split(":")[0]); if (hour < 12) return "Good morning"; if (hour < 17) return "Good afternoon"; return "Good evening"; }
 
+function AnimatedValue({ value, format }: { value: number; format: (value: number) => string }) {
+  const [shown, setShown] = useState(0);
+  const animated = useRef(false);
+  useEffect(() => {
+    if (value === 0 || animated.current) { if (animated.current) setShown(value); return; }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); animated.current = true; return; }
+    let frame = 0; let started = 0;
+    const tick = (now: number) => { if (!started) started = now; const progress = Math.min(1, (now - started) / 600); setShown(value * (1 - Math.pow(1 - progress, 3))); if (progress < 1) frame = requestAnimationFrame(tick); else animated.current = true; };
+    frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{format(shown)}</>;
+}
+
 export default function AdminDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
   const { pathname } = useLocation();
@@ -40,6 +54,8 @@ export default function AdminDashboard() {
   const [attentionCount] = useState<number | null>(null);
   const [financeLoading, setFinanceLoading] = useState(false);
   const [financeError, setFinanceError] = useState("");
+  const [liveTime, setLiveTime] = useState(new Date());
+  useEffect(() => { const timer = window.setInterval(() => setLiveTime(new Date()), 60000); return () => window.clearInterval(timer); }, []);
 
   const tabFromHash = (): Tab => { const hash = pathname.replace("#", ""); return ["finance", "students", "academics"].includes(hash) ? hash as Tab : "overview"; };
   useEffect(() => { setTab(tabFromHash()); }, [pathname]);
@@ -110,30 +126,14 @@ export default function AdminDashboard() {
   const tabs = [{ value: "overview", label: "Overview" }, { value: "finance", label: "Finance" }, { value: "students", label: "Students" }, { value: "academics", label: "Academics" }];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-24 overflow-x-hidden dark:bg-slate-950">
-      <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 md:px-8 md:py-10">
-        
+    <div className="dash-theme pb-24 overflow-x-hidden">
+      <div className="dash-content space-y-5">
+
         {/* Modern Header */}
-                <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 dark:bg-slate-900/80 dark:border-white/10 dark:backdrop-blur-xl rounded-[2.5rem] border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-              {greeting()}, {firstName}
-            </h1>
-            <p className="flex items-center gap-2 mt-2 text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-              <Activity size={14} /> {formatDateDhaka(now.toISOString())} · Synced {updatedAgo}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => void fetchOverview()} className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition-colors shadow-sm" title="Refresh">
-              <RefreshCw size={18} strokeWidth={2.5} />
-            </button>
-            <select value={branch ?? ""} onChange={(e) => setBranch(e.target.value as Branch | null)} className="h-12 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 px-4 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 cursor-pointer">
-              {BRANCHES.map(b => <option key={String(b.value)} value={b.value ?? ""}>{b.label}</option>)}
-            </select>
-            <select value={month ?? ""} onChange={(e) => setMonth(e.target.value || null)} className="h-12 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70 px-4 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 cursor-pointer">
-              {MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          </div>
+        <header className="dash-glass">
+          <div className="dash-topline"><span className="dash-breadcrumb">Binary Academy <span aria-hidden="true">›</span> Dashboard</span><span className="dash-live"><i className="dash-live-dot"/> {liveTime.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", weekday: "short", day: "2-digit", month: "short" })} &nbsp;{liveTime.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</span><button type="button" onClick={() => void fetchOverview()} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-white bg-white/70 text-[var(--dash-muted)]" aria-label="Refresh dashboard"><RefreshCw size={17}/></button><span className="dash-profile"><span aria-hidden="true" className="dash-avatar">{firstName.slice(0, 1).toUpperCase()}</span><span><span className="dash-profile-name block">{profile.full_name || firstName}</span><span className="dash-profile-role">Administrator</span></span></span></div>
+          <div className="dash-greeting"><h1>Welcome Back,<span className="dash-firstname">{firstName}</span></h1><p className="dash-subtitle">আপনার একাডেমির আজকের সারসংক্ষেপ</p>{pendingPayments > 0 && <p className="dash-status"><CreditCard size={14}/>{pendingPayments} payments pending review</p>}</div>
+          <div className="dash-filterbar"><div className="dash-segment" aria-label="Branch filter">{BRANCHES.map(b => <button key={String(b.value)} type="button" aria-pressed={branch === b.value} onClick={() => setBranch(b.value)}>{b.value == null ? "All" : b.label}</button>)}</div><select aria-label="Filter by month" value={month ?? ""} onChange={e => setMonth(e.target.value || null)} className="dash-month"><option value="">Current month</option>{MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select></div>
         </header>
 
         {error && (
@@ -166,7 +166,7 @@ export default function AdminDashboard() {
         )}
 
         {/* Main Navigation Tabs */}
-        <nav className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" role="tablist">
+        <nav className="dash-tabs" role="tablist" aria-label="Dashboard sections">
           {tabs.map(t => (
             <button
               key={t.value} type="button" role="tab" aria-selected={tab === t.value}
@@ -184,8 +184,8 @@ export default function AdminDashboard() {
           <div className="space-y-8 animate-in fade-in duration-300">
             
             {/* KPI Grid (Executive Level) */}
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              
+            <div className="dash-main-grid"><section className="dash-kpi-grid">
+
               <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
                 <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-blue-500/10 group-hover:scale-150 transition-transform duration-700" />
                 <div className="relative z-10 flex items-center justify-between mb-4">
@@ -193,7 +193,7 @@ export default function AdminDashboard() {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Total Active</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : activeStudents.toLocaleString()}</p>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : <AnimatedValue value={activeStudents} format={value => Math.round(value).toLocaleString("en-US")}/>}</p>
                   <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">Currently enrolled students</p>
                 </div>
               </article>
@@ -219,7 +219,7 @@ export default function AdminDashboard() {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Monthly Revenue · Paid</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : formatMoney(collected)}</p>
+                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : <AnimatedValue value={collected} format={formatMoney}/>}</p>
                   <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{error ? "Data unavailable" : `${formatMoney(totalDue)} outstanding due`}</p>
                   <p className={`mt-1 text-xs font-bold ${collectedDelta && collectedDelta >= 0 ? 'text-emerald-500' : 'text-slate-500 dark:text-slate-400 dark:text-slate-500'}`}>
                     {error || collectedDelta === null ? "First collections" : `${collectedDelta >= 0 ? "+" : ""}${collectedDelta.toFixed(0)}% vs last month`}
@@ -229,7 +229,7 @@ export default function AdminDashboard() {
 
               <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-white/10 transition-all hover:-translate-y-1 hover:shadow-lg">
                 <div className="relative z-10 mb-4 flex items-center justify-between"><div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"><Calendar size={20}/></div><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Attendance · 7 days</span></div>
-                <p className="text-4xl font-black text-slate-900 dark:text-white">{error || stats?.attendance_7d == null ? "—" : `${Number(stats.attendance_7d).toFixed(0)}%`}</p>
+                <p className="text-4xl font-black text-slate-900 dark:text-white">{error || stats?.attendance_7d == null ? "—" : <AnimatedValue value={Number(stats.attendance_7d)} format={value => `${Math.round(value)}%`}/>}</p>
                 <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{stats?.attendance_records_7d ?? 0} attendance records</p>
               </article>
 
@@ -240,7 +240,7 @@ export default function AdminDashboard() {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Total Due</span>
                 </div>
                 <div className="relative z-10">
-                  <p className="text-4xl font-black text-red-600">{error ? "—" : formatMoney(totalDue)}</p>
+                  <p className="text-4xl font-black text-red-600">{error ? "—" : <AnimatedValue value={totalDue} format={formatMoney}/>}</p>
                   <p className="mt-1 text-xs font-bold text-red-400">Total outstanding fees</p>
                 </div>
               </article>
@@ -271,7 +271,7 @@ export default function AdminDashboard() {
                 </div>
               </article>
 
-            </section>
+            </section><section className="dash-dark-card"><div className="flex items-center justify-between"><h2>This week</h2><span className="dash-live-label"><i/>Live</span></div><p className="mt-4 text-xs text-indigo-100">Weekly attendance series is not returned by the existing dashboard RPC.</p><div className="dash-hero-metrics"><div className="dash-hero-metric">Attendance · 7 days<strong>{stats?.attendance_7d == null ? "—" : `${Number(stats.attendance_7d).toFixed(0)}%`}</strong></div><div className="dash-hero-metric">Attendance records<strong>{stats?.attendance_records_7d ?? "—"}</strong></div></div></section></div>
 
             {/* Financial Charts */}
             <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
