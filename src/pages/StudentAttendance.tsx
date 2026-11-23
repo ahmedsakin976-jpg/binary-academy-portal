@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, LoaderCircle, CalendarDays, AlertTriangle } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { useStudentPortal } from "@/student/StudentPortal";
+import { Skeleton } from "@/components/design-system";
+import { BinaryLoader } from "@/components/LoadingStates";
 import { formatDhakaDate, monthDayCount, monthEnd, monthMondayOffset, monthTitle, shiftMonth, todayInDhaka } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
 
@@ -79,7 +81,8 @@ export default function StudentAttendance() {
   const percentage = denominator > 0 ? (summary.present + summary.late) / denominator * 100 : 0;
   const todayMonth = todayInDhaka().slice(0, 7);
 
-  if (authLoading || portalLoading) return <div className="grid min-h-screen place-items-center"><LoaderCircle className="h-10 w-10 animate-spin text-blue-600"/></div>;
+  if (authLoading) return <BinaryLoader/>;
+  if (portalLoading) return <main className="student-theme mx-auto max-w-5xl space-y-4 px-4 py-5"><Skeleton className="h-20 rounded-2xl"/><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[0,1,2,3,4].map(index => <Skeleton key={index} className="h-24 rounded-2xl"/>)}</div><Skeleton className="h-80 rounded-2xl"/></main>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "student") return <Navigate to={`/${profile.role}`} replace/>;
   if (!studentId) return <section className="m-4 rounded-3xl border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-800 shadow-sm">{portalError || "Student profile not found. Please contact Binary Academy."}</section>;
@@ -114,12 +117,7 @@ export default function StudentAttendance() {
         )}
 
         {loading ? (
-          <div className="grid min-h-[400px] place-items-center rounded-[2rem] bg-white shadow-sm border border-slate-100">
-            <div className="flex flex-col items-center gap-3">
-              <LoaderCircle className="h-10 w-10 animate-spin text-blue-600"/>
-              <p className="text-sm font-bold text-slate-400 animate-pulse">Loading records...</p>
-            </div>
-          </div>
+          <div className="space-y-4" role="status" aria-live="polite"><span className="sr-only">Loading</span><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[0,1,2,3,4].map(index => <Skeleton key={index} className="h-24 rounded-2xl"/>)}</div><Skeleton className="h-96 rounded-[2rem]"/></div>
         ) : (
           <>
             {/* Premium Metrics Section */}

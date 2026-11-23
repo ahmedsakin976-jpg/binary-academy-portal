@@ -6,6 +6,7 @@ import StaffNavigation from "@/components/StaffNavigation";
 import StudentNavigation from "@/components/StudentNavigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavigationGuardContext } from "@/components/NavigationGuardContext";
+import { RouteProgress } from "@/components/LoadingStates";
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -21,10 +22,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   return <NavigationGuardContext.Provider value={registerNavigationGuard}>
     <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student" : ""} ${isAdmin ? "app-shell-admin" : ""}`}>
+      <RouteProgress/>
       {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
       {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
       {isStudent && !isQuizPlayer && <StudentNavigation/>}
-      <main className={`app-shell-main ${isQuizPlayer ? "!h-[100dvh] !min-h-0 !overflow-hidden !p-0" : isStudent ? "bg-[var(--page-background)] pt-0 pb-24 md:pb-8" : ""}`}><div className={`app-shell-content ${isQuizPlayer ? "!m-0 !h-full !max-w-none" : isStudent ? "animate-in fade-in duration-300" : ""}`}>{children}</div></main>
+      <main className={`app-shell-main ${isQuizPlayer ? "!h-[100dvh] !min-h-0 !overflow-hidden !p-0" : isStudent ? "bg-[var(--page-background)] pt-0 pb-24 md:pb-8" : ""}`}><div key={pathname} className={`app-shell-content ${isQuizPlayer ? "!m-0 !h-full !max-w-none" : "content-enter"}`}>{children}</div></main>
     </div>
   </NavigationGuardContext.Provider>;
 }

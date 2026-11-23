@@ -1,0 +1,29 @@
+.loading-skeleton { position: relative; overflow: hidden; background: var(--surface-subtle); }
+.loading-skeleton::after { position: absolute; inset: 0; content: ""; background: linear-gradient(110deg, transparent 25%, color-mix(in srgb, var(--surface) 72%, transparent) 48%, transparent 70%); transform: translateX(-110%); animation: skeleton-shimmer 1.4s ease-in-out infinite; }
+@keyframes skeleton-shimmer { to { transform: translateX(110%); } }
+.ds-button-loading { position: relative; }
+.ds-button-spinner { position: absolute; left: 50%; width: 16px; height: 16px; margin-left: -8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: inline-spin 650ms linear infinite; }
+@keyframes inline-spin { to { transform: rotate(360deg); } }
+.binary-loader { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--page-background); }
+.binary-loader-tile { position: relative; display: flex; width: 72px; height: 72px; align-items: center; justify-content: center; gap: 3px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); color: var(--accent-600); font-size: 30px; font-weight: 750; }
+.binary-loader-tile::before { position: absolute; inset: -9px; z-index: -1; border: 2px solid var(--accent-600); border-radius: 28px; content: ""; opacity: .22; animation: loader-ring 1.6s ease-in-out infinite; }
+.binary-loader-tile span { animation: binary-flip 900ms ease-in-out infinite; }
+.binary-loader-tile span:last-child { animation-delay: 450ms; }
+.binary-loader p { margin: 0; color: var(--text-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.student-theme .binary-loader-tile, .app-shell-student .binary-loader-tile { color: var(--accent-600); }
+.student-theme .binary-loader-tile span, .app-shell-student .binary-loader-tile span { background: linear-gradient(120deg, #6366f1, #14b8a6); background-clip: text; -webkit-text-fill-color: transparent; }
+@keyframes binary-flip { 0%, 100% { opacity: .45; transform: translateY(3px); } 50% { opacity: 1; transform: translateY(-2px); } }
+@keyframes loader-ring { 0%, 100% { opacity: .12; transform: scale(.96); } 50% { opacity: .28; transform: scale(1.04); } }
+.route-progress { position: fixed; z-index: 110; top: env(safe-area-inset-top); right: 0; left: 0; height: 3px; }
+.route-progress > span:last-child { display: block; width: 82%; height: 100%; background: var(--accent-600); transition: width 280ms ease, opacity 180ms ease; }
+.route-progress-complete > span:last-child { width: 100%; opacity: 0; }
+.content-enter { animation: content-enter 200ms ease both; }
+@keyframes content-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-skeleton::after { transform: none; animation: reduced-pulse 1.4s ease-in-out infinite alternate; background: color-mix(in srgb, var(--surface) 30%, transparent); }
+  .binary-loader-tile span, .binary-loader-tile::before { animation: reduced-pulse 1.4s ease-in-out infinite alternate; transform: none; }
+  .binary-loader-tile span:last-child { animation-delay: .7s; }
+  .content-enter { animation: none; }
+  .ds-button-spinner { animation-duration: 1.4s; }
+}
+@keyframes reduced-pulse { from { opacity: .35; } to { opacity: .85; } }

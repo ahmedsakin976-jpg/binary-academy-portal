@@ -1,10 +1,11 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { AlertCircle, Check, LoaderCircle, Save, Users } from "lucide-react";
+import { AlertCircle, Check, Save, Users } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { NavigationGuardContext } from "@/components/NavigationGuardContext";
 import { Skeleton } from "@/components/design-system";
+import { BinaryLoader } from "@/components/LoadingStates";
 import { formatDhakaDate, monthStart, todayInDhaka } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
 import { BatchClassDetail } from "@/components/batches/BatchClassDetail";
@@ -152,7 +153,7 @@ export default function StaffAttendance() {
     return result;
   }, [roster, marks]);
 
-  if (authLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
+  if (authLoading) return <BinaryLoader/>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin" && profile.role !== "teacher") return <Navigate to={`/${profile.role}`} replace/>;
 

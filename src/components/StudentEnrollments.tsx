@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, ArrowLeftRight, Check, LoaderCircle, Plus, X } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, Check, Plus, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, ResponsiveList, Select, Skeleton, StatCard, Textarea } from "@/components/design-system";
@@ -202,7 +202,7 @@ export default function StudentEnrollments({ studentId, studentBranch, onTransfe
         {!activeBatches.length && <p className="text-xs text-slate-500">There are no active batches available.</p>}
       </div>}
       {loading ? (
-        <div className="flex min-h-24 items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle size={17} className="animate-spin"/>Loading enrollments…</div>
+        <div className="space-y-3" role="status" aria-live="polite"><span className="sr-only">Loading</span>{[0,1,2].map(index => <div key={index} className="rounded-xl border border-slate-200 bg-white p-4"><Skeleton className="h-5 w-2/3"/><Skeleton className="mt-3 h-4 w-1/2"/><Skeleton className="mt-4 h-9 w-1/3"/></div>)}</div>
       ) : enrollments.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">No enrollments yet.</div>
       ) : (

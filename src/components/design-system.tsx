@@ -1,12 +1,12 @@
-import { useEffect, useId, useRef, useState, isValidElement, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, useState, isValidElement, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, ChevronDown, LoaderCircle, MoreHorizontal, X, type LucideIcon } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, MoreHorizontal, X, type LucideIcon } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export function Button({ variant = "primary", loading = false, className, disabled, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
-  return <button className={cn("ds-button", `ds-button-${variant}`, className)} disabled={disabled || loading} {...props}>{loading ? <LoaderCircle className="animate-spin" size={20} strokeWidth={1.75}/> : null}{children}</button>;
+  return <button className={cn("ds-button", `ds-button-${variant}`, loading && "ds-button-loading", className)} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>{loading && <span className="ds-button-spinner" aria-hidden="true"/>}<span className={loading ? "invisible" : undefined}>{children}</span></button>;
 }
 
 function FieldLabel({ htmlFor, children }: { htmlFor: string; children: ReactNode }) { return <label htmlFor={htmlFor} className="mb-1.5 block text-[14px] font-medium text-[var(--text-secondary)]">{children}</label>; }
@@ -107,7 +107,7 @@ export function SegmentedControl({ value, onChange, items }: { value: string; on
 export function EmptyState({ title, help, action, icon: Icon = AlertCircle }: { title: string; help?: string; action?: ReactNode; icon?: LucideIcon }) {
   return <div className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-center"><Icon size={20} strokeWidth={1.75} className="text-[var(--text-muted)]"/><p className="text-[14px] font-medium text-[var(--text-primary)]">{title}</p>{help && <p className="text-[12px] text-[var(--text-secondary)]">{help}</p>}{action}</div>;
 }
-export function Skeleton({ className }: { className?: string }) { return <div aria-hidden="true" className={cn("animate-pulse rounded-lg bg-[var(--surface-subtle)]", className)}/>; }
+export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) { return <div role="status" aria-live="polite" className={cn("loading-skeleton rounded-lg", className)} style={style}><span className="sr-only">Loading</span></div>; }
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return <header className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-[28px] font-semibold leading-tight text-[var(--text-primary)]">{title}</h1>{subtitle && <p lang="bn" className="mt-1 text-[14px] text-[var(--text-muted)]">{subtitle}</p>}</div>{actions && <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*:not(:first-child)]:hidden">{actions}</div>}</header>;
 }

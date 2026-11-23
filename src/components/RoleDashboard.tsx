@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
-import { LoaderCircle } from "lucide-react";
 import { useAuth, type Role } from "@/auth/AuthContext";
+import { BinaryLoader } from "@/components/LoadingStates";
 
 const themes: Record<Role, { title: string; subtitle: string }> = {
   admin: { title: "Admin Dashboard", subtitle: "অ্যাডমিন ড্যাশবোর্ড" },
@@ -10,7 +10,7 @@ const themes: Record<Role, { title: string; subtitle: string }> = {
 
 export default function RoleDashboard({ role }: { role: Role }) {
   const { user, profile, loading } = useAuth();
-  if (loading) return <><LoaderCircle className="animate-spin text-[var(--accent-600)]"/></>;
+  if (loading) return <BinaryLoader/>;
   if (!user || !profile) return <Navigate to="/" replace />;
   if (profile.role !== role) return <Navigate to={`/${profile.role}`} replace />;
 

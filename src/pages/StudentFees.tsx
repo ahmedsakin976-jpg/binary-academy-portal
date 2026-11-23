@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, LoaderCircle, X } from "lucide-react";
 import { useStudentPortal, type StudentPortalEnrollment } from "@/student/StudentPortal";
+import { Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 
 const PAYMENT_NUMBERS = { bkash: "01XXXXXXXXX", nagad: "01XXXXXXXXX" };
@@ -15,7 +16,7 @@ export default function StudentFees() {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [submitMessage, setSubmitMessage] = useState("");
-  if (loading) return <div className="grid min-h-48 place-items-center"><LoaderCircle className="animate-spin text-blue-600"/></div>;
+  if (loading) return <main className="student-theme mx-auto max-w-5xl space-y-4 px-4 py-5"><Skeleton className="h-16 w-1/2 rounded-2xl"/><Skeleton className="h-40 rounded-2xl"/><Skeleton className="h-40 rounded-2xl"/></main>;
   if (error) return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><span>{error}</span><button onClick={() => void reload()} className="min-h-11 px-2 font-bold underline">Retry</button></div>;
 
   const openPayment = (enrollment: StudentPortalEnrollment) => { setPaymentEnrollment(enrollment); setAmount(""); setMethod(""); setTrxId(""); setFormError(""); setSubmitMessage(""); };

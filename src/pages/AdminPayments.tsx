@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { AlertCircle, Check, LoaderCircle, Search, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { BinaryLoader } from "@/components/LoadingStates";
 import { supabase } from "@/lib/supabase";
 
 type PaymentStatus = "pending" | "approved" | "rejected";
@@ -62,7 +63,7 @@ export default function AdminPayments() {
     setRejecting(null); setReason(""); setReviewing(false); await loadItems();
   };
 
-  if (authLoading) return <><LoaderCircle className="animate-spin text-blue-600"/></>;
+  if (authLoading) return <BinaryLoader/>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace/>;
 

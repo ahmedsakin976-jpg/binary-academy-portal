@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { LoaderCircle } from "lucide-react";
+import { Skeleton } from "@/components/design-system";
+import { BinaryLoader } from "@/components/LoadingStates";
 import { useAuth } from "@/auth/AuthContext";
 import { supabase } from "@/lib/supabase";
 import "@/components/student/student-theme.css";
@@ -153,11 +154,11 @@ export default function StudentPortalLayout() {
     } 
   }, [authLoading, profile?.role, reload]);
 
-  if (authLoading) return <div className="student-theme"><LoaderCircle className="animate-spin text-blue-600"/></div>;
+  if (authLoading) return <div className="student-theme"><BinaryLoader/></div>;
   if (!user || !profile) return <Navigate to="/" replace/>;
   if (profile.role !== "student") return <Navigate to={`/${profile.role}`} replace/>;
-  if (loading) return <div className="student-theme"><LoaderCircle className="animate-spin text-blue-600"/></div>;
-  
+  if (loading) return <main className="student-theme mx-auto max-w-6xl space-y-4 px-4 py-5"><Skeleton className="h-20 rounded-2xl"/><div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-72 rounded-2xl"/><Skeleton className="h-72 rounded-2xl"/></div></main>;
+
   return (
     <PortalDataContext.Provider value={{ data, reload, loading, error }}>
       <div className="student-theme">

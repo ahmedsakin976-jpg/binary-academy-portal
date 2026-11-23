@@ -48,13 +48,14 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import ChangePassword from "@/pages/ChangePassword";
 import ForcedPasswordGate from "@/components/ForcedPasswordGate";
+import { BinaryLoader } from "@/components/LoadingStates";
 
 const queryClient = new QueryClient();
 
 function LoginRoute() {
   const { user, profile, loading } = useAuth();
   if (user?.user_metadata?.must_change_password === true) return <Navigate to="/change-password" replace/>;
-  if (loading && user) return <>Loading…</>;
+  if (loading && user) return <BinaryLoader/>;
   if (user && profile) return <Navigate to={`/${profile.role}`} replace />;
   return <Index />;
 }
@@ -69,7 +70,7 @@ const App = () => (
           <ThemeProvider>
             <AppShell>
             <ForcedPasswordGate>
-          <Suspense fallback={<div className="p-4 text-sm text-[var(--text-secondary)]">Loading…</div>}>
+          <Suspense fallback={<BinaryLoader/>}>
           <Routes>
             <Route path="/" element={<LoginRoute />} />
             <Route path="/change-password" element={<ChangePassword />} />
