@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
-import { AlertCircle, ChevronLeft, Plus, X, UserRound, CalendarDays, Edit2, Power, Users } from "lucide-react";
+import { AlertCircle, ChevronLeft, Plus, X, UserRound, CalendarDays, CalendarCheck2, Edit2, Power, Users } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
+import { BatchClassDetail } from "@/components/batches/BatchClassDetail";
+import { useBatchClassSummary } from "@/hooks/useBatchClassSummary";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Course = { id: string; name: string; fee: number };
@@ -17,6 +19,8 @@ const MAX_CAPACITY = 30; // Placeholder for the progress bar visual
 
 export default function AdminBatches() {
   const { user, profile, loading: authLoading } = useAuth();
+  const classSummary = useBatchClassSummary();
+  const [classDetailBatch, setClassDetailBatch] = useState<Batch | null>(null);
   
   const [batches, setBatches] = useState<Batch[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -112,6 +116,7 @@ export default function AdminBatches() {
         <div>
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Batches</h1>
           <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest">Class Management</p>
+          {classSummary.error && <p className="mt-2 flex items-center gap-2 text-xs text-[var(--status-danger-text)]">Could not load class count - <button className="font-semibold underline" onClick={() => void classSummary.retry()}>Retry</button></p>}
         </div>
         <Button onClick={openAdd} className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md font-bold px-6">
           <Plus size={18} strokeWidth={2.5} className="mr-2"/> Add Batch
@@ -137,6 +142,7 @@ export default function AdminBatches() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {batches.map((batch, index) => {
             const capacityPct = Math.min(100, (batch.activeCount / MAX_CAPACITY) * 100);
+            const classCount = classSummary.byBatchId[batch.id]?.total_classes;
             
             return (
               <article
@@ -182,6 +188,10 @@ export default function AdminBatches() {
                     <CalendarDays size={16} className="text-slate-400" />
                     <span className="truncate">{batch.class_time || "No schedule set"}</span>
                   </div>
+                </div>
+
+                <div className="mt-4">
+                  {classSummary.loading ? <Skeleton className="h-9 w-32 rounded-full"/> : classSummary.error ? <button type="button" onClick={event => { event.stopPropagation(); void classSummary.retry(); }} className="min-h-10 text-xs font-medium text-[var(--status-danger-text)] underline">Could not load class count - Retry</button> : <button type="button" onClick={event => { event.stopPropagation(); setClassDetailBatch(batch); }} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] ${classCount === 0 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-800"}`}><CalendarCheck2 size={15}/>{classCount ?? "—"} classes{classCount === 0 && <span className="ml-1">· No class yet</span>}</button>}
                 </div>
 
                 {/* Progress Bar (Students) */}
@@ -309,7 +319,7 @@ export default function AdminBatches() {
                           <p className="font-bold text-slate-900 truncate">{student.full_name}</p>
                           <p className="text-xs font-medium text-slate-500 mt-1">{student.phone} • {student.branch ? branches[student.branch] : "—"}</p>
                         </div>
-                        <Badge tone={student.enrollmentStatus === "active" ? "success" : "neutral"} className="shrink-0 ml-3">
+                        <Badge tone={student.enrollmentStatus === "active" ? "success" : "neutral"}>
                           {student.enrollmentStatus}
                         </Badge>
                       </div>
@@ -325,11 +335,12 @@ export default function AdminBatches() {
           </section>
         </div>
       )}
+      {classDetailBatch && <BatchClassDetail open={!!classDetailBatch} onOpenChange={open => { if (!open) setClassDetailBatch(null); }} batchId={classDetailBatch.id} batchName={classDetailBatch.name} summary={classSummary.byBatchId[classDetailBatch.id]}/>}
     </main>
   );
 }
 
-function ActiveBadge({ active }: { active: boolean }) { 
+function ActiveBadge({ active }: { active: boolean }) {
   return (
     <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
       {active ? "Active" : "Inactive"}

@@ -4,8 +4,11 @@ import { AlertCircle, Check, LoaderCircle, Save, Users } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { NavigationGuardContext } from "@/components/NavigationGuardContext";
+import { Skeleton } from "@/components/design-system";
 import { formatDhakaDate, monthStart, todayInDhaka } from "@/lib/dhakaDate";
 import { supabase } from "@/lib/supabase";
+import { BatchClassDetail } from "@/components/batches/BatchClassDetail";
+import { formatBatchDate, useBatchClassSummary } from "@/hooks/useBatchClassSummary";
 
 type Role = "admin" | "teacher";
 type Branch = "muktarpara" | "satpai" | "online";
@@ -28,6 +31,8 @@ export default function StaffAttendance() {
   const location = useLocation();
   const role = profile?.role as Role | undefined;
   const reportMode = location.pathname.endsWith("/report");
+  const classSummary = useBatchClassSummary();
+  const [classDetailOpen, setClassDetailOpen] = useState(false);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatch, setSelectedBatch] = useState("");
   const [batchLoading, setBatchLoading] = useState(true);
@@ -166,7 +171,7 @@ export default function StaffAttendance() {
     setSaving(true); setSaveError(""); setSaveMessage("");
     const { error } = await supabase.from("attendance").upsert(markedRows, { onConflict: "batch_id,student_id,attendance_date" });
     if (error) setSaveError(error.message);
-    else { setSavedMarks({ ...marks }); setSaveMessage("Attendance saved successfully."); }
+    else { setSavedMarks({ ...marks }); setSaveMessage("Attendance saved successfully."); await classSummary.retry(); }
     setSaving(false);
   };
 
@@ -189,6 +194,7 @@ export default function StaffAttendance() {
     </section> : <section className="space-y-4">
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,260px)]"><div><Label>Active batch</Label><select value={selectedBatch} onChange={e => changeBatch(e.target.value)} className="form-input"><option value="">Select batch</option>{activeBatches.map(batch => <option key={batch.id} value={batch.id}>{batch.name} · {branchNames[batch.branch]}</option>)}</select></div><div><Label>Attendance date</Label><input type="date" max={todayInDhaka()} value={attendanceDate} onChange={e => changeAttendanceDate(e.target.value)} className="form-input"/></div></div>
       {selectedBatchInfo && <p className="text-sm text-slate-500">{branchNames[selectedBatchInfo.branch]}{selectedBatchInfo.class_time ? ` · ${selectedBatchInfo.class_time}` : ""}</p>}
+      {selectedBatch && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"><div>{classSummary.loading ? <Skeleton className="h-5 w-56"/> : classSummary.error ? <span className="text-xs text-[var(--status-danger-text)]">Could not load class count - <button className="font-semibold underline" onClick={() => void classSummary.retry()}>Retry</button></span> : <span className="text-[var(--text-secondary)]">{classSummary.byBatchId[selectedBatch]?.total_classes ?? "—"} classes conducted - {classSummary.byBatchId[selectedBatch]?.classes_in_month ?? "—"} this month - last class {formatBatchDate(classSummary.byBatchId[selectedBatch]?.last_class ?? null)}</span>}</div><button type="button" onClick={() => setClassDetailOpen(true)} className="min-h-10 rounded-lg px-2 font-semibold text-[var(--accent-700)] underline">View details</button></div>}
       {loadError && <Alert error={loadError} retry={() => setAttendanceReload(value => value + 1)}/>} {saveError && <Alert error={saveError}/>}{saveMessage && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{saveMessage}</p>}
       {dirty && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Unsaved changes. Save attendance before leaving.</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{([["Present",counts.present,"emerald"],["Absent",counts.absent,"red"],["Late",counts.late,"amber"],["Excused",counts.excused,"blue"],["Unmarked",counts.unmarked,"slate"]] as const).map(([label,count,color]) => <div key={label} className={`rounded-xl border p-3 text-center ${color === "emerald" ? "border-emerald-100 bg-emerald-50" : color === "red" ? "border-red-100 bg-red-50" : color === "amber" ? "border-amber-100 bg-amber-50" : color === "blue" ? "border-blue-100 bg-blue-50" : "border-slate-200 bg-white"}`}><p className="text-xs font-semibold text-slate-600">{label}</p><p className="mt-1 text-xl font-bold">{count}</p></div>)}</div>
@@ -196,6 +202,7 @@ export default function StaffAttendance() {
       {batchLoading || loading ? <LoadingCards/> : batchError ? null : !selectedBatch ? <Empty title="Select an active batch to mark attendance."/> : loadError ? null : roster.length === 0 ? <Empty title="No active students in this batch."/> : <div className="space-y-3">{roster.map(student => <article key={student.student_id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-4"><div className="mb-3 min-w-0 sm:mb-0"><p className="break-words font-bold">{student.full_name}</p><p className="mt-1 break-all text-sm text-slate-500">{student.phone}</p></div><div role="group" aria-label={`Attendance status for ${student.full_name}`} className="grid grid-cols-2 gap-2 sm:flex">{statuses.map(item => <button key={item.value} aria-pressed={marks[student.student_id] === item.value} onClick={() => setStudentMark(student.student_id, item.value)} className={`min-h-11 rounded-xl border px-3 text-sm font-bold transition ${marks[student.student_id] === item.value ? item.selected : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{item.label}</button>)}</div></article>)}</div>}
       {roster.length > 0 && <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur lg:sticky lg:bottom-0 lg:inset-x-auto lg:z-auto lg:mt-5 lg:rounded-2xl lg:border lg:p-4"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 lg:px-0"><p className="hidden text-sm text-slate-500 sm:block">{dirty ? "Unsaved attendance changes" : "All changes saved"}</p><button onClick={() => void saveAttendance()} disabled={saving || !dirty || loading} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto sm:w-auto"><Save size={17}/>{saving ? "Saving…" : "Save attendance"}</button></div></div>}
     </section>}
+    {classDetailOpen && selectedBatchInfo && <BatchClassDetail open={classDetailOpen} onOpenChange={setClassDetailOpen} batchId={selectedBatchInfo.id} batchName={selectedBatchInfo.name} summary={classSummary.byBatchId[selectedBatchInfo.id]}/>}
   </div>;
 }
 
