@@ -5,7 +5,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
 import { BatchClassDetail } from "@/components/batches/BatchClassDetail";
-import { useBatchClassSummary } from "@/hooks/useBatchClassSummary";
+import { formatBatchDate, useBatchClassSummary } from "@/hooks/useBatchClassSummary";
 
 type Branch = "muktarpara" | "satpai" | "online";
 type Course = { id: string; name: string; fee: number };
@@ -191,7 +191,7 @@ export default function AdminBatches() {
                 </div>
 
                 <div className="mt-4">
-                  {classSummary.loading ? <Skeleton className="h-9 w-32 rounded-full"/> : classSummary.error ? <button type="button" onClick={event => { event.stopPropagation(); void classSummary.retry(); }} className="min-h-10 text-xs font-medium text-[var(--status-danger-text)] underline">Could not load class count - Retry</button> : <button type="button" onClick={event => { event.stopPropagation(); setClassDetailBatch(batch); }} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] ${classCount === 0 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-800"}`}><CalendarCheck2 size={15}/>{classCount ?? "—"} classes{classCount === 0 && <span className="ml-1">· No class yet</span>}</button>}
+                  {classSummary.loading ? <Skeleton className="h-9 w-32 rounded-full"/> : classSummary.error ? <button type="button" onClick={event => { event.stopPropagation(); void classSummary.retry(); }} className="min-h-10 text-xs font-medium text-[var(--status-danger-text)] underline">Could not load class count - Retry</button> : <button type="button" title={`Total classes from ${classSummary.byBatchId[batch.id]?.first_class ? formatBatchDate(classSummary.byBatchId[batch.id].first_class) : "no recorded first class"} till today`} onClick={event => { event.stopPropagation(); setClassDetailBatch(batch); }} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] ${classCount === 0 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-800"}`}><CalendarCheck2 size={15}/>{classCount ?? "—"} classes{classCount === 0 && <span className="ml-1">· No class yet</span>}</button>}
                 </div>
 
                 {/* Progress Bar (Students) */}
