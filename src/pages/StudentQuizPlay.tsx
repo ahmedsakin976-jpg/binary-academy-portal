@@ -56,6 +56,7 @@ export default function StudentQuizPlay() {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [finished, setFinished] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
+  const [bonusToast, setBonusToast] = useState(false);
   const locked = useRef(false);
   const answerSyncing = useRef(false);
   const hiddenAt = useRef<number | null>(null);
@@ -151,6 +152,13 @@ export default function StudentQuizPlay() {
     const announcement = document.getElementById("quiz-timer-announcement");
     if (announcement) announcement.textContent = "";
   }, [current?.question.id]);
+
+  useEffect(() => {
+    if (!current?.question.is_bonus) { setBonusToast(false); return; }
+    setBonusToast(true);
+    const timer = window.setTimeout(() => setBonusToast(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [current?.question.id, current?.question.is_bonus]);
 
   const submitAnswer = useCallback(async (choice: string | null) => {
     if (!current || !attemptId || locked.current || answerSyncing.current) return;
@@ -291,19 +299,21 @@ export default function StudentQuizPlay() {
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"><Zap size={16} className="shrink-0 text-[var(--accent-600)]"/><span>{current ? `Question ${current.index} of ${current.total}` : "Loading quiz"}</span></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={current?.total ?? 0} aria-valuenow={current?.index ?? 0}><div className="h-full origin-left rounded-full bg-[var(--accent-600)] transition-transform duration-300" style={{ transform: `scaleX(${current ? Math.max(0, Math.min(1, current.index / current.total)) : 0})` }}/></div>
+          <div className="relative h-1.5 overflow-visible rounded-full bg-[var(--border)]" role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={current?.total ?? 0} aria-valuenow={current?.index ?? 0}><div className="h-full origin-left overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full origin-left rounded-full bg-[var(--accent-600)] transition-transform duration-300" style={{ transform: `scaleX(${current ? Math.max(0, Math.min(1, current.index / current.total)) : 0})` }}/></div>{current?.question.is_bonus && <span aria-label="Current bonus question" className="absolute -top-1.5 -translate-x-1/2 text-[11px] leading-none text-[#D97706]" style={{ left: `${current.index / current.total * 100}%` }}>★</span>}</div>
         </div>
         {current && <div className="flex shrink-0 flex-col items-center gap-1"><QuizTimer key={current.question.id} deadline={deadline} secondsAllowed={current.question.seconds}/><p className="text-[11px] font-medium text-[var(--student-muted)]">You have {current.question.seconds} seconds</p></div>}
       </div>
       <p id="quiz-timer-announcement" className="sr-only" aria-live="polite" aria-atomic="true"/>
     </header>
+    {bonusToast && <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.5rem)] z-50 mx-auto max-w-4xl rounded-xl border border-[#D97706] bg-[#FEF3C7] px-4 py-2.5 text-center text-sm font-bold text-[#92400E] shadow-lg">⭐ Bonus question!</div>}
     {!online && <div className="shrink-0 bg-[var(--status-warning-bg)] px-3 py-2 text-center text-xs font-medium text-[var(--status-warning-text)]">You are offline. The timer keeps running on our server. Reconnecting...</div>}
     {error && <div role="alert" className="flex shrink-0 items-center justify-between gap-3 bg-[var(--status-danger-bg)] px-4 py-2 text-sm text-[var(--status-danger-text)]"><span className="flex items-center gap-2"><AlertCircle size={18}/>{error}</span><Button variant="secondary" onClick={() => { if (current && submittedRef.current) void resyncAndRetry(); else if (attemptId) { setLoading(true); void loadNext(attemptId).catch(() => { setError("Connection problem"); setLoading(false); }); } }}>Retry</Button></div>}
     {retrying && !error && <p className="shrink-0 px-4 py-1 text-center text-xs text-[var(--text-secondary)]">Reconnecting...</p>}
     <section className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-6">
       <div className="mx-auto flex min-h-full w-full max-w-4xl items-center">
-        {current && !transitioning ? <article key={current.question.id} className={`quiz-question-card w-full break-words rounded-2xl border bg-white p-4 opacity-100 animate-[quiz-enter_120ms_ease-out] sm:p-6 ${current.question.is_bonus ? "border-amber-400" : "border-[var(--border)]"}`}>
-          {current.question.is_bonus && <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-200 px-3 py-1.5 text-sm font-bold text-amber-950"><span aria-hidden="true">★</span><span>Bonus</span><span className="font-semibold">worth {current.question.marks} {current.question.marks === 1 ? "mark" : "marks"}</span></div>}
+        {current && !transitioning ? <article key={current.question.id} className={`quiz-question-card w-full break-words rounded-2xl border-2 bg-white p-4 opacity-100 animate-[quiz-enter_120ms_ease-out] motion-reduce:animate-none sm:p-5 ${current.question.is_bonus ? "border-[#D97706]" : "border-[var(--border)]"}`}>
+          {current.question.is_bonus && <div className="mb-3 rounded-xl bg-[#FEF3C7] px-3 py-2 text-[#92400E]"><p className="flex items-center gap-1.5 text-sm font-bold leading-5"><span aria-hidden="true">⭐</span><span>Bonus question</span></p><p className="text-xs font-medium leading-4">Extra marks if you get it right. Take your time.</p><p lang="bn" className="text-[11px] leading-4">সঠিক হলে অতিরিক্ত নম্বর</p></div>}
+          <div className="mb-3 flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-[var(--student-muted)]">Question {current.index}</span>{current.question.is_bonus ? <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-[#D97706] bg-[#FEF3C7] px-2.5 text-xs font-bold text-[#92400E]">⭐ Bonus · +{current.question.marks} marks</span> : <span className="inline-flex min-h-7 items-center rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 text-xs font-semibold text-[var(--student-ink)]">{current.question.marks} marks</span>}</div>
           <h1 className="break-words text-lg font-semibold leading-[1.5] text-[var(--student-ink)] min-[640px]:text-xl">{current.question.question}</h1>
         </article> : <div className="w-full space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"><Skeleton className="h-5 w-4/5"/><Skeleton className="h-5 w-full"/><Skeleton className="h-5 w-2/3"/></div>}
       </div>
