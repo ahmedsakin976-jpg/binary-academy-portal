@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bell, BookOpen, CalendarCheck, ChevronUp, CircleHelp, ClipboardList, FolderOpen, Gauge, LayoutDashboard, LockKeyhole, LogOut, Menu, Moon, ReceiptText, Sun, Trophy, Users, Video, Wallet, X } from "lucide-react";
+import { Bell, BookOpen, CalendarCheck, CalendarDays, ChevronUp, CircleHelp, ClipboardList, FolderOpen, Gauge, LayoutDashboard, LockKeyhole, LogOut, Menu, Moon, ReceiptText, Sun, Trophy, Users, Video, Wallet, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useAuth } from "@/auth/AuthContext";
 import BrandLogo from "@/components/BrandLogo";
@@ -13,6 +13,7 @@ const links = [
   { to: "/teacher/attendance", label: "Attendance", icon: CalendarCheck },
   { to: "/teacher/notices", label: "Notices", icon: Bell },
   { to: "/teacher/classes", label: "Classes", icon: Video },
+  { to: "/staff/class-count", label: "Classes Conducted", icon: CalendarDays },
   { to: "/teacher/materials", label: "Materials", icon: FolderOpen },
   { to: "/teacher/exams", label: "Exams", icon: ClipboardList },
   { to: "/teacher/quizzes", label: "Quizzes", icon: CircleHelp },

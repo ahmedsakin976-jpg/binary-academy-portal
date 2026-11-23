@@ -15,7 +15,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const allowNavigation = useCallback(() => navigationGuard.current?.() ?? true, []);
   const isPublic = pathname === "/" || pathname === "/login" || pathname === "/apply";
   const isAdmin = !loading && pathname.startsWith("/admin") && profile?.role === "admin";
-  const isTeacher = !loading && pathname.startsWith("/teacher") && profile?.role === "teacher";
+  const isTeacher = !loading && (pathname.startsWith("/teacher") || pathname.startsWith("/staff")) && profile?.role === "teacher";
   const isStudent = !loading && pathname.startsWith("/student") && profile?.role === "student";
   const isQuizPlayer = pathname.startsWith("/student/quizzes/play/");
 

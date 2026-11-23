@@ -27,6 +27,7 @@ import StudentFees from "@/pages/StudentFees";
 import StaffNotices from "@/pages/StaffNotices";
 import StudentNotices from "@/pages/StudentNotices";
 import StaffClasses from "@/pages/StaffClasses";
+import StaffClassCount from "@/pages/StaffClassCount";
 import StaffMaterials from "@/pages/StaffMaterials";
 import StudentClasses from "@/pages/StudentClasses";
 import StudentMaterials from "@/pages/StudentMaterials";
@@ -89,6 +90,7 @@ const App = () => (
             <Route path="/admin/attendance/report" element={<StaffAttendance />} />
             <Route path="/admin/notices" element={<StaffNotices />} />
             <Route path="/admin/classes" element={<StaffClasses />} />
+            <Route path="/admin/class-count" element={<StaffClassCount />} />
             <Route path="/admin/materials" element={<StaffMaterials />} />
             <Route path="/admin/exams" element={<StaffExams />} />
             <Route path="/admin/quizzes" element={<StaffQuizzes />} />
@@ -103,6 +105,8 @@ const App = () => (
             <Route path="/teacher/attendance/report" element={<StaffAttendance />} />
             <Route path="/teacher/notices" element={<StaffNotices />} />
             <Route path="/teacher/classes" element={<StaffClasses />} />
+            <Route path="/teacher/class-count" element={<StaffClassCount />} />
+            <Route path="/staff/class-count" element={<StaffClassCount />} />
             <Route path="/teacher/materials" element={<StaffMaterials />} />
             <Route path="/teacher/exams" element={<StaffExams />} />
             <Route path="/teacher/quizzes" element={<StaffQuizzes />} />

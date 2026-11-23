@@ -22,6 +22,7 @@ const links: NavigationItem[] = [
   { to: "/admin/attendance", label: "Attendance", icon: CalendarCheck },
   { to: "/admin/notices", label: "Notices", icon: Bell },
   { to: "/admin/classes", label: "Classes", icon: Video },
+  { to: "/admin/class-count", label: "Classes Conducted", icon: CalendarDays },
   { to: "/admin/materials", label: "Materials", icon: FolderOpen },
   { to: "/admin/exams", label: "Exams", icon: ClipboardList },
   { to: "/admin/quizzes", label: "Quizzes", icon: CircleHelp },
@@ -31,7 +32,7 @@ const links: NavigationItem[] = [
 const sections: { label: string; links: NavigationItem[] }[] = [
   { label: "Overview", links: links.filter(item => ["/admin", "/admin/student-index"].includes(item.to)) },
   { label: "Students", links: links.filter(item => ["/admin/inquiries", "/admin/students", "/admin/batches"].includes(item.to)) },
-  { label: "Teaching", links: links.filter(item => ["/admin/attendance", "/admin/quizzes", "/admin/leaderboard", "/admin/topics", "/admin/exams", "/admin/classes", "/admin/materials", "/admin/notices"].includes(item.to)) },
+  { label: "Teaching", links: links.filter(item => ["/admin/attendance", "/admin/quizzes", "/admin/leaderboard", "/admin/topics", "/admin/exams", "/admin/classes", "/admin/class-count", "/admin/materials", "/admin/notices"].includes(item.to)) },
   { label: "Finance", links: links.filter(item => ["/admin/payments", "/admin/dues"].includes(item.to)) },
   { label: "Settings", links: [{ to: "/change-password", label: "Change password", icon: LockKeyhole }] },
 ];
