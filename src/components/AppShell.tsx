@@ -7,6 +7,7 @@ import StudentNavigation from "@/components/StudentNavigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NavigationGuardContext } from "@/components/NavigationGuardContext";
 import { RouteProgress } from "@/components/LoadingStates";
+import "@/styles/admin-theme.css";
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -21,7 +22,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const isQuizPlayer = pathname.startsWith("/student/quizzes/play/");
 
   return <NavigationGuardContext.Provider value={registerNavigationGuard}>
-    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student" : ""} ${isAdmin ? "app-shell-admin" : ""}`}>
+    <div className={`app-shell min-h-dvh bg-[var(--page-background)] text-[var(--text-primary)] ${isPublic ? "app-shell-public" : ""} ${isStudent ? "app-shell-student" : ""} ${isAdmin ? "app-shell-admin admin-theme" : ""}`}>
       <RouteProgress/>
       {isAdmin && <AdminNavigation allowNavigation={allowNavigation}/>}
       {isTeacher && <StaffNavigation allowNavigation={allowNavigation}/>}
