@@ -25,7 +25,14 @@ type IndexRow = { band: string | null };
 const palette = ["var(--accent-700)", "#4c91a8", "#8a7bb8", "#d4a451", "#658c72", "#cf8e6d"];
 const fmt = (n: number) => Number(n || 0).toLocaleString();
 
-export function AdminStudentAcademicTabs({ active, branch }: { active: "students" | "academics" | null; branch: Branch | null }) {
+export function AdminStudentAcademicTabs({ active, branch, refreshToken = 0 }: { active: "students" | "academics" | null; branch: Branch | null; refreshToken?: number }) {
+  const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduceMotion(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const [students, setStudents] = useState<StudentsData | null>(null);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState(false);
@@ -36,25 +43,31 @@ export function AdminStudentAcademicTabs({ active, branch }: { active: "students
   const [indexLoading, setIndexLoading] = useState(false);
   const [indexError, setIndexError] = useState(false);
   const indexStarted = useRef(false);
+  const studentsRequest = useRef(0);
+  const academicsRequest = useRef(0);
+  const indexRequest = useRef(0);
 
   const loadStudents = useCallback(async () => {
+    const request = ++studentsRequest.current;
     setStudentsLoading(true); setStudentsError(false);
-    try { const { data, error } = await supabase.rpc("admin_dash_students", { p_branch: branch }); if (error) throw error; setStudents(data as StudentsData); }
-    catch { setStudentsError(true); } finally { setStudentsLoading(false); }
+    try { const { data, error } = await supabase.rpc("admin_dash_students", { p_branch: branch }); if (error) throw error; if (request === studentsRequest.current) setStudents(data as StudentsData); }
+    catch { if (request === studentsRequest.current) setStudentsError(true); } finally { if (request === studentsRequest.current) setStudentsLoading(false); }
   }, [branch]);
   const loadAcademics = useCallback(async () => {
+    const request = ++academicsRequest.current;
     setAcademicsLoading(true); setAcademicsError(false);
-    try { const { data, error } = await supabase.rpc("admin_dash_academics", { p_branch: branch }); if (error) throw error; setAcademics(data as AcademicsData); }
-    catch { setAcademicsError(true); } finally { setAcademicsLoading(false); }
+    try { const { data, error } = await supabase.rpc("admin_dash_academics", { p_branch: branch }); if (error) throw error; if (request === academicsRequest.current) setAcademics(data as AcademicsData); }
+    catch { if (request === academicsRequest.current) setAcademicsError(true); } finally { if (request === academicsRequest.current) setAcademicsLoading(false); }
   }, [branch]);
   const loadIndex = useCallback(async () => {
+    const request = ++indexRequest.current;
     setIndexLoading(true); setIndexError(false); indexStarted.current = true;
-    try { const { data, error } = await supabase.rpc("staff_index_overview", { p_batch_id: null }); if (error) throw error; setIndexRows((data ?? []) as IndexRow[]); }
-    catch { setIndexError(true); } finally { setIndexLoading(false); }
+    try { const { data, error } = await supabase.rpc("staff_index_overview", { p_batch_id: null }); if (error) throw error; if (request === indexRequest.current) setIndexRows((data ?? []) as IndexRow[]); }
+    catch { if (request === indexRequest.current) setIndexError(true); } finally { if (request === indexRequest.current) setIndexLoading(false); }
   }, []);
 
-  useEffect(() => { if (active === "students") void loadStudents(); }, [active, loadStudents]);
-  useEffect(() => { if (active === "academics") { void loadAcademics(); if (!indexStarted.current) void loadIndex(); } }, [active, loadAcademics, loadIndex]);
+  useEffect(() => { if (active === "students") void loadStudents(); }, [active, loadStudents, refreshToken]);
+  useEffect(() => { if (active === "academics") { void loadAcademics(); if (refreshToken > 0 || !indexStarted.current) void loadIndex(); } }, [active, loadAcademics, loadIndex, refreshToken]);
 
   if (!active) return null;
   const retry = (fn: () => Promise<void>) => <Button variant="ghost" onClick={() => void fn()}><RefreshCw size={14} className="mr-1"/>Retry</Button>;
@@ -73,7 +86,7 @@ export function AdminStudentAcademicTabs({ active, branch }: { active: "students
     return <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard title="Admissions" headline={`${fmt(thisMonth)} new students this month, ${fmt(lastMonth)} last month`}>
-          <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={admissions}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis allowDecimals={false} tick={{fontSize:11}}/><Tooltip/><Bar dataKey="students" name="Students" fill="var(--accent-600)" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div>
+          <div role="img" aria-label="Admissions" className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={admissions}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis allowDecimals={false} tick={{fontSize:11}}/><Tooltip/><Bar isAnimationActive={!reduceMotion} dataKey="students" name="Students" fill="var(--accent-600)" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div>
         </ChartCard>
         <ChartCard title="Inquiry funnel" headline={`${fmt(admitted)} of ${fmt(total)} applications admitted (${percent}%)`}>
           <p className="mt-1 text-xs text-[var(--text-muted)]">Last 90 days</p><div className="mt-4 space-y-3">{funnel.map((row, i) => <div key={row.status}><div className="mb-1 flex justify-between text-sm capitalize"><span>{row.status}</span><strong className="tabular-nums">{fmt(row.count)}</strong></div><div className="h-3 overflow-hidden rounded-full bg-[var(--surface-subtle)]"><div className="h-full rounded-full" style={{width: `${total ? row.count / Math.max(...funnel.map(x => x.count), 1) * 100 : 0}%`, background: palette[i]}}/></div></div>)}</div>
@@ -84,8 +97,8 @@ export function AdminStudentAcademicTabs({ active, branch }: { active: "students
         <Card className="p-4"><h2 className="text-sm font-medium uppercase tracking-wider text-[var(--text-secondary)]">Student status</h2><div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">{[["Active",students.status_counts.active],["Not enrolled",students.status_counts.not_enrolled],["Dropped",students.status_counts.dropped]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-[var(--surface-subtle)] p-4"><p className="text-xs text-[var(--text-muted)]">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{fmt(Number(value))}</p></div>)}</div><p className="mt-4 text-xs text-[var(--text-muted)]">Retention over time is not tracked yet</p></Card>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard title="Course mix"><div className="mt-4 h-60"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={courses} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="82%" label={({name,value})=>`${name}: ${value}`}><>{courses.map(item=><Cell key={item.name} fill={item.color}/>)}</></Pie><Tooltip/></PieChart></ResponsiveContainer></div><div className="flex flex-wrap gap-x-4 gap-y-2">{courses.map(item=><span key={item.name} className="text-xs"><i className="mr-1 inline-block h-2 w-2 rounded-full" style={{background:item.color}}/>{item.name} <b>{fmt(item.value)}</b></span>)}</div></ChartCard>
-        <ChartCard title="Branch mix"><div className="mt-3"><HorizontalBars data={students.branch_mix.map(row=>({label:row.branch,value:row.students}))} height={220}/></div><div className="mt-2 flex flex-wrap gap-3">{students.branch_mix.map(row=><span key={row.branch} className="text-xs">{row.branch}: <b>{fmt(row.students)}</b></span>)}</div></ChartCard>
+        <ChartCard title="Course mix"><div role="img" aria-label="Course mix" className="mt-4 h-60"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie isAnimationActive={!reduceMotion} data={courses} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="82%" label={({name,value})=>`${name}: ${value}`}><>{courses.map(item=><Cell key={item.name} fill={item.color}/>)}</></Pie><Tooltip/></PieChart></ResponsiveContainer></div><div className="flex flex-wrap gap-x-4 gap-y-2">{courses.map(item=><span key={item.name} className="text-xs"><i className="mr-1 inline-block h-2 w-2 rounded-full" style={{background:item.color}}/>{item.name} <b>{fmt(item.value)}</b></span>)}</div></ChartCard>
+        <ChartCard title="Branch mix"><div className="mt-3"><HorizontalBars data={students.branch_mix.map(row=>({label:row.branch,value:row.students}))} height={220} ariaLabel="Branch mix"/></div><div className="mt-2 flex flex-wrap gap-3">{students.branch_mix.map(row=><span key={row.branch} className="text-xs">{row.branch}: <b>{fmt(row.students)}</b></span>)}</div></ChartCard>
       </div>
     </div>;
   }
@@ -103,7 +116,7 @@ export function AdminStudentAcademicTabs({ active, branch }: { active: "students
   (indexRows ?? []).forEach(row=>{if(row.band==="strong")countByBand.strong++;else if(row.band==="on_track")countByBand.on_track++;else if(row.band==="needs_attention")countByBand.needs_attention++;else countByBand.none++;});
   const indexTotal = Object.values(countByBand).reduce((a,b)=>a+b,0);
   return <div className="space-y-6">
-    <ChartCard title="Attendance, weekly" headline={attendanceHeadline}><div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={weekly}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis domain={[0,100]} ticks={[0,25,50,75,100]} unit="%" tick={{fontSize:11}}/><Tooltip formatter={(value:any,_:any,p:any)=>[`${value ?? "No data"}% · ${fmt(p.payload.records)} records`, "Attendance"]}/><ReferenceLine y={75} stroke="#718096" strokeDasharray="5 5" label={{value:"Target",position:"insideTopRight",fontSize:11}}/><Line type="monotone" dataKey="plot" name="Attendance" stroke="var(--accent-700)" strokeWidth={3} connectNulls={false} dot={{r:4,fill:"var(--accent-700)"}}/></LineChart></ResponsiveContainer></div><p className="mt-2 text-xs text-[var(--text-muted)]">Latest week: {fmt(latest?.records ?? 0)} records · {latest?.percent ?? 0}%</p></ChartCard>
+    <ChartCard title="Attendance, weekly" headline={attendanceHeadline}><div role="img" aria-label={attendanceHeadline} className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={weekly}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis domain={[0,100]} ticks={[0,25,50,75,100]} unit="%" tick={{fontSize:11}}/><Tooltip formatter={(value, _name, p)=>[`${value ?? "No data"}% · ${fmt((p.payload as {records:number}).records)} records`, "Attendance"]}/><ReferenceLine y={75} stroke="#718096" strokeDasharray="5 5" label={{value:"Target",position:"insideTopRight",fontSize:11}}/><Line isAnimationActive={!reduceMotion} type="monotone" dataKey="plot" name="Attendance" stroke="var(--accent-700)" strokeWidth={3} connectNulls={false} dot={{r:4,fill:"var(--accent-700)"}}/></LineChart></ResponsiveContainer></div><p className="mt-2 text-xs text-[var(--text-muted)]">Latest week: {fmt(latest?.records ?? 0)} records · {latest?.percent ?? 0}%</p></ChartCard>
     <ChartCard title="When students are absent" headline={peak ? `Highest absence: ${peak.day} (${peak.absent_pct}% · ${fmt(peak.absent)} of ${fmt(peak.records)} records)` : "Not enough records to highlight a day"}><p className="mt-1 text-xs text-[var(--text-muted)]">Last 60 days</p><div className="mt-4 grid grid-cols-7 gap-1 sm:gap-2">{weekdays.map(day=>{const intensity=day.absent_pct==null?0:Math.min(day.absent_pct/100,1);return <div key={day.dow} title={`${day.day}: ${day.absent_pct==null?"No classes":`${day.absent_pct}% · ${day.absent} of ${day.records} absent`}`} className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-[var(--border)] p-1 text-center sm:min-h-28 sm:p-2" style={{background:day.records?`rgba(33, 129, 145, ${0.08+intensity*0.55})`:"var(--surface-subtle)"}}><span className="text-[10px] font-medium sm:text-xs">{day.day}</span><strong className="mt-2 text-xs tabular-nums sm:text-sm">{day.records?`${day.absent_pct}%`:"No classes"}</strong><span className="mt-1 text-[9px] text-[var(--text-secondary)] sm:text-[10px]">{day.records?`${day.absent}/${day.records}`:""}</span></div>})}</div></ChartCard>
     <ChartCard title="Quiz participation" headline={quizLatest?`${quizLatest.taken} of ${quizLatest.eligible} took the latest quiz${quizLatest.avg_percent==null?"":` · average ${quizLatest.avg_percent}%`}`:"No closed quizzes to show"}><div className="mt-4 space-y-4">{academics.quiz_participation.map((quiz,i)=><div key={`${quiz.quiz}-${quiz.closed_on}`}><div className="mb-1 flex items-start justify-between gap-2 text-xs"><div className="min-w-0"><p className="truncate font-medium">{quiz.quiz}</p><p className="text-[var(--text-muted)]">{quiz.batch} · {quiz.taken} of {quiz.eligible} took it</p></div><strong className="shrink-0">{quiz.avg_percent==null?"—":`${quiz.avg_percent}%`}</strong></div><div className="h-2.5 rounded-full bg-[var(--surface-subtle)]"><div className="h-full rounded-full" style={{width:`${quiz.eligible?Math.min(100,quiz.taken/quiz.eligible*100):0}%`,background:palette[i%palette.length]}}/></div></div>)}</div></ChartCard>
     <ChartCard title="Student Index snapshot" action={<Link to="/admin/student-index" className="min-h-10 inline-flex items-center text-sm font-medium text-[var(--accent-700)]">View student index →</Link>}>

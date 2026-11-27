@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { AlertCircle, ArrowRight, Calendar, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, MessageSquare, Phone, RefreshCw, Users, UserPlus, Wallet, Activity, X, TrendingUp, AlertTriangle } from "lucide-react";
+import { AlertCircle, ArrowRight, Calendar, Clock, CreditCard, GraduationCap, HelpCircle, LayoutList, MessageSquare, Phone, RefreshCw, Users, Wallet, X } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, EmptyState, Skeleton } from "@/components/design-system";
 import { supabase } from "@/lib/supabase";
@@ -22,10 +22,11 @@ const BRANCHES: { value: Branch | null; label: string }[] = [{ value: null, labe
 const MONTHS: { value: string; label: string }[] = (() => { const now = new Date(); const months: { value: string; label: string }[] = []; for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ value: d.toISOString().slice(0, 7) + "-01", label: d.toLocaleDateString("en-US", { month: "short", year: "numeric" }), }); } return months; })();
 
 function formatMoney(value: number) { return `৳ ${Math.round(Number(value || 0)).toLocaleString("en-US")}`; }
-function formatDateDhaka(iso: string) { return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" }); }
 function formatTimeDhaka(iso: string) { return new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" }); }
 function relativeTime(iso: string) { const d = new Date(iso).getTime(); const now = Date.now(); const diff = now - d; const minutes = Math.floor(diff / 60000); if (minutes < 1) return "just now"; if (minutes < 60) return `${minutes} min ago`; const hours = Math.floor(diff / 3600000); if (hours < 24) return `${hours} hr ago`; const days = Math.floor(diff / 86400000); return `${days} day${days > 1 ? "s" : ""} ago`; }
-function greeting() { const hour = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }).split(":")[0]); if (hour < 12) return "Good morning"; if (hour < 17) return "Good afternoon"; return "Good evening"; }
+function logDashboardError(error: unknown) { console.error("Dashboard request failed:", error); }
+const TAB_VALUES: Tab[] = ["overview", "finance", "students", "academics"];
+function tabFromHash(): Tab { const value = window.location.hash.slice(1); return TAB_VALUES.includes(value as Tab) ? value as Tab : "overview"; }
 
 function AnimatedValue({ value, format }: { value: number; format: (value: number) => string }) {
   const [shown, setShown] = useState(0);
@@ -41,51 +42,83 @@ function AnimatedValue({ value, format }: { value: number; format: (value: numbe
 }
 
 export default function AdminDashboard() {
-  const { user, profile, loading: authLoading } = useAuth();
-  const { pathname } = useLocation();
-  const [tab, setTab] = useState<Tab>("overview");
+  const { user, profile, loading: authLoading, profileError } = useAuth();
+  const { pathname, search } = useLocation();
+  const [tab, setTab] = useState<Tab>(tabFromHash);
   const [branch, setBranch] = useState<Branch | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [today, setToday] = useState<TodayData | null>(null);
   const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [todayLoading, setTodayLoading] = useState(true);
+  const [todayError, setTodayError] = useState("");
   const [error, setError] = useState("");
-  const [attentionCount] = useState<number | null>(null);
   const [financeLoading, setFinanceLoading] = useState(false);
   const [financeError, setFinanceError] = useState("");
   const [liveTime, setLiveTime] = useState(new Date());
+  const [refreshToken, setRefreshToken] = useState(0);
+  const overviewRequest = useRef(0);
+  const todayRequest = useRef(0);
+  const financeRequest = useRef(0);
+  const awaySince = useRef<number | null>(null);
   useEffect(() => { const timer = window.setInterval(() => setLiveTime(new Date()), 60000); return () => window.clearInterval(timer); }, []);
-
-  const tabFromHash = (): Tab => { const hash = pathname.replace("#", ""); return ["finance", "students", "academics"].includes(hash) ? hash as Tab : "overview"; };
-  useEffect(() => { setTab(tabFromHash()); }, [pathname]);
+  useEffect(() => { const syncTab = () => setTab(tabFromHash()); window.addEventListener("hashchange", syncTab); return () => window.removeEventListener("hashchange", syncTab); }, []);
 
   const fetchOverview = useCallback(async () => {
+    const request = ++overviewRequest.current;
     setLoading(true); setError(""); setOverview(null);
-    try { const ovRes = await supabase.rpc("admin_dash_overview", { p_branch: branch ?? null, p_month: month }); if (ovRes.error) throw ovRes.error; setOverview(ovRes.data as OverviewData); } 
-    catch (err: any) { console.error("Error:", err); setError(err?.message || "Could not load dashboard data."); } 
-    finally { setLoading(false); }
+    try { const ovRes = await supabase.rpc("admin_dash_overview", { p_branch: branch ?? null, p_month: month }); if (ovRes.error) throw ovRes.error; if (request === overviewRequest.current) setOverview(ovRes.data as OverviewData); }
+    catch (err: unknown) { if (request === overviewRequest.current) { logDashboardError(err); setError(err instanceof Error ? err.message : "Could not load dashboard data."); } }
+    finally { if (request === overviewRequest.current) setLoading(false); }
   }, [branch, month]);
 
-  useEffect(() => { if (profile?.role === "admin") void fetchOverview(); }, [profile?.role, branch, month, fetchOverview]);
+  useEffect(() => { if (profile?.role === "admin") void fetchOverview(); }, [profile?.role, fetchOverview]);
 
   const fetchToday = useCallback(async () => {
-    try { const { data, error: todayError } = await supabase.rpc("staff_dash_today"); if (todayError) throw todayError; setToday(data as TodayData); } 
-    catch (todayError) { console.error("Error:", todayError); setToday(null); }
+    const request = ++todayRequest.current;
+    setTodayLoading(true); setTodayError("");
+    try { const { data, error: todayError } = await supabase.rpc("staff_dash_today"); if (todayError) throw todayError; if (request === todayRequest.current) setToday(data as TodayData); }
+    catch (err: unknown) { if (request === todayRequest.current) { logDashboardError(err); setToday(null); setTodayError("Could not load today's classes."); } }
+    finally { if (request === todayRequest.current) setTodayLoading(false); }
   }, []);
 
   useEffect(() => { if (profile?.role === "admin") void fetchToday(); }, [profile?.role, fetchToday]);
 
   const fetchFinance = useCallback(async () => {
-    setFinanceLoading(true); setFinanceError("");
-    try { const res = await supabase.rpc("admin_dash_finance", { p_branch: branch, p_month: month }); if (res.error) throw res.error; setFinanceData(res.data as FinanceData); } 
-    catch (err: any) { setFinanceError(err?.message || "Could not load finance data."); } 
-    finally { setFinanceLoading(false); }
+    const request = ++financeRequest.current;
+    setFinanceLoading(true); setFinanceError(""); setFinanceData(null);
+    try { const res = await supabase.rpc("admin_dash_finance", { p_branch: branch, p_month: month }); if (res.error) throw res.error; if (request === financeRequest.current) setFinanceData(res.data as FinanceData); }
+    catch (err: unknown) { if (request === financeRequest.current) setFinanceError(err instanceof Error ? err.message : "Could not load finance data."); }
+    finally { if (request === financeRequest.current) setFinanceLoading(false); }
   }, [branch, month]);
 
-  useEffect(() => { if (profile?.role === "admin") void fetchFinance(); }, [profile?.role, branch, month, fetchFinance]);
+  useEffect(() => { if (profile?.role === "admin") void fetchFinance(); }, [profile?.role, fetchFinance]);
+  const refreshDashboard = useCallback(() => {
+    void fetchOverview(); void fetchToday();
+    if (tab === "finance") void fetchFinance();
+    if (tab === "students" || tab === "academics") setRefreshToken(value => value + 1);
+  }, [fetchFinance, fetchOverview, fetchToday, tab]);
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") awaySince.current = Date.now();
+      else if (awaySince.current != null) {
+        const awayFor = Date.now() - awaySince.current; awaySince.current = null;
+        if (awayFor > 5 * 60 * 1000 && profile?.role === "admin") refreshDashboard();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [profile?.role, refreshDashboard]);
+  const selectTab = (next: Tab) => { setTab(next); window.history.replaceState(window.history.state, "", `${pathname}${search}#${next}`); };
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: Tab) => {
+    const currentIndex = TAB_VALUES.indexOf(current);
+    const next = event.key === "ArrowRight" ? TAB_VALUES[(currentIndex + 1) % TAB_VALUES.length] : event.key === "ArrowLeft" ? TAB_VALUES[(currentIndex - 1 + TAB_VALUES.length) % TAB_VALUES.length] : event.key === "Home" ? TAB_VALUES[0] : event.key === "End" ? TAB_VALUES[TAB_VALUES.length - 1] : null;
+    if (next) { event.preventDefault(); selectTab(next); document.getElementById(`dashboard-tab-${next}`)?.focus(); }
+  };
 
   if (authLoading) return <div className="mx-auto max-w-7xl space-y-6 px-4 py-8"><Skeleton className="h-16 w-64 rounded-2xl"/><div className="grid grid-cols-2 lg:grid-cols-3 gap-6"><Skeleton className="h-40 rounded-[2rem]"/><Skeleton className="h-40 rounded-[2rem]"/><Skeleton className="h-40 rounded-[2rem]"/></div><Skeleton className="h-[400px] w-full rounded-[2.5rem]"/></div>;
+  if (profileError) return <div role="alert" className="rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-[var(--status-danger-text)]">{profileError}</div>;
   if (!user || !profile) return <Navigate to="/" replace />;
   if (profile.role !== "admin") return <Navigate to={`/${profile.role}`} replace />;
 
@@ -105,9 +138,7 @@ export default function AdminDashboard() {
   const studentsWithDue = Number(stats?.students_with_due ?? 0);
   const activeStudents = Number(stats?.active_students ?? 0);
   const newStudents = Number(stats?.new_students ?? 0);
-  const newStudentsDelta = newStudents - Number(stats?.new_students_prev ?? 0);
   const pendingPayments = Number(attention?.pending_payments ?? 0);
-  const pendingAmount = Number(attention?.pending_amount ?? 0);
   const collectionRate = stats?.collection_rate == null ? null : Number(stats.collection_rate);
   const payableTotal = Number(stats?.payable_total ?? 0);
   const paidTotal = Number(stats?.paid_total ?? 0);
@@ -115,7 +146,7 @@ export default function AdminDashboard() {
   const attentionChips = ([
     { label: "payments to approve", count: pendingPayments, href: "/admin/payments", tone: "amber", icon: <CreditCard size={14} /> },
     { label: "dues 30+ days old", count: Number(attention?.dues_30_plus ?? 0), href: "/admin/dues", tone: "danger", icon: <Calendar size={14} /> },
-    { label: "follow-ups due", count: attentionCount ?? 0, href: "/admin/student-index", tone: "amber", icon: <LayoutList size={14} /> },
+    { label: "follow-ups due", count: Number(todayData?.followups.overdue ?? 0) + Number(todayData?.followups.today ?? 0), href: "/admin/student-index", tone: "amber", icon: <LayoutList size={14} /> },
     { label: "quizzes closing soon", count: todayData?.open_quizzes.filter(q => new Date(q.closes_at).getTime() - now.getTime() <= 86400000).length ?? 0, href: "/admin/quizzes", tone: "amber", icon: <Clock size={14} /> },
     { label: "classes without attendance", count: todayData?.sessions_today.filter(s => !s.attendance_marked).length ?? 0, href: "/admin/attendance", tone: "danger", icon: <Calendar size={14} /> },
     { label: "without a login", count: Number(attention?.no_login ?? 0), href: "/admin/students", tone: "neutral", icon: <Users size={14} /> },
@@ -131,7 +162,7 @@ export default function AdminDashboard() {
 
         {/* Modern Header */}
         <header className="dash-glass">
-          <div className="dash-topline"><span className="dash-breadcrumb">Binary Academy <span aria-hidden="true">›</span> Dashboard</span><span className="dash-live"><i className="dash-live-dot"/> {liveTime.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", weekday: "short", day: "2-digit", month: "short" })} &nbsp;{liveTime.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</span><button type="button" onClick={() => void fetchOverview()} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-white bg-white/70 text-[var(--dash-muted)]" aria-label="Refresh dashboard"><RefreshCw size={17}/></button><span className="dash-profile"><span aria-hidden="true" className="dash-avatar">{firstName.slice(0, 1).toUpperCase()}</span><span><span className="dash-profile-name block">{profile.full_name || firstName}</span><span className="dash-profile-role">Administrator</span></span></span></div>
+          <div className="dash-topline"><span className="dash-breadcrumb">Binary Academy <span aria-hidden="true">›</span> Dashboard</span><span className="dash-live"><i className="dash-live-dot"/> {liveTime.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", weekday: "short", day: "2-digit", month: "short" })} &nbsp;{liveTime.toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })}</span><button type="button" onClick={refreshDashboard} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-white bg-white/70 text-[var(--dash-muted)]" aria-label="Refresh dashboard"><RefreshCw size={17}/></button><span className="dash-profile"><span aria-hidden="true" className="dash-avatar">{firstName.slice(0, 1).toUpperCase()}</span><span><span className="dash-profile-name block">{profile.full_name || firstName}</span><span className="dash-profile-role">Administrator</span></span></span></div>
           <div className="dash-greeting"><h1>Welcome Back,<span className="dash-firstname">{firstName}</span></h1><p className="dash-subtitle">আপনার একাডেমির আজকের সারসংক্ষেপ</p>{pendingPayments > 0 && <p className="dash-status"><CreditCard size={14}/>{pendingPayments} payments pending review</p>}</div>
           <div className="dash-filterbar"><div className="dash-segment" aria-label="Branch filter">{BRANCHES.map(b => <button key={String(b.value)} type="button" aria-pressed={branch === b.value} onClick={() => setBranch(b.value)}>{b.value == null ? "All" : b.label}</button>)}</div><select aria-label="Filter by month" value={month ?? ""} onChange={e => setMonth(e.target.value || null)} className="dash-month"><option value="">Current month</option>{MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select></div>
         </header>
@@ -169,8 +200,8 @@ export default function AdminDashboard() {
         <nav className="dash-tabs" role="tablist" aria-label="Dashboard sections">
           {tabs.map(t => (
             <button
-              key={t.value} type="button" role="tab" aria-selected={tab === t.value}
-              onClick={() => { setTab(t.value as Tab); window.location.hash = t.value; }}
+              key={t.value} id={`dashboard-tab-${t.value}`} type="button" role="tab" aria-selected={tab === t.value} aria-controls={`dashboard-panel-${t.value}`} tabIndex={tab === t.value ? 0 : -1}
+              onClick={() => selectTab(t.value as Tab)} onKeyDown={event => handleTabKeyDown(event, t.value as Tab)}
               className={`min-h-12 px-6 rounded-2xl text-sm font-black transition-all ${
                 tab === t.value ? "bg-slate-900 text-white shadow-md dark:bg-indigo-600 dark:shadow-indigo-500/10" : "bg-white dark:bg-slate-900/80 text-slate-500 dark:text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:bg-slate-800/70 hover:text-slate-900 dark:text-white"
               }`}
@@ -181,7 +212,7 @@ export default function AdminDashboard() {
         </nav>
 
         {tab === "overview" && (
-          <div className="space-y-8 animate-in fade-in duration-300">
+          <div id="dashboard-panel-overview" role="tabpanel" aria-labelledby="dashboard-tab-overview" tabIndex={0} className="space-y-8 animate-in fade-in duration-300">
             
             {/* KPI Grid (Executive Level) */}
             <div className="dash-main-grid"><section className="dash-kpi-grid">
@@ -195,20 +226,7 @@ export default function AdminDashboard() {
                 <div className="relative z-10">
                   <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : <AnimatedValue value={activeStudents} format={value => Math.round(value).toLocaleString("en-US")}/>}</p>
                   <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">Currently enrolled students</p>
-                </div>
-              </article>
-
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
-                <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-indigo-500/10 group-hover:scale-150 transition-transform duration-700" />
-                <div className="relative z-10 flex items-center justify-between mb-4">
-                  <div className="rounded-2xl p-3 bg-indigo-50 text-indigo-600 shadow-inner"><UserPlus size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">New This Month</span>
-                </div>
-                <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : newStudents.toLocaleString()}</p>
-                  <p className={`mt-1 text-xs font-bold ${newStudentsDelta >= 0 ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400 dark:text-slate-500'}`}>
-                    {error ? "Data unavailable" : `${newStudentsDelta >= 0 ? "+" : ""}${newStudentsDelta} vs last month`}
-                  </p>
+                  <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{error ? "Data unavailable" : `${newStudents >= Number(stats?.new_students_prev ?? 0) ? "+" : ""}${newStudents - Number(stats?.new_students_prev ?? 0)} new this month`}</p>
                 </div>
               </article>
 
@@ -241,35 +259,10 @@ export default function AdminDashboard() {
                 </div>
                 <div className="relative z-10">
                   <p className="text-4xl font-black text-red-600">{error ? "—" : <AnimatedValue value={totalDue} format={formatMoney}/>}</p>
-                  <p className="mt-1 text-xs font-bold text-red-400">Total outstanding fees</p>
+                  <p className="mt-1 text-xs font-bold text-red-400">{error ? "Data unavailable" : `${studentsWithDue.toLocaleString()} of ${activeStudents.toLocaleString()} students owe fees`}</p>
                 </div>
               </article>
 
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 hover:border-amber-200 transition-all">
-                <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-amber-500/10 group-hover:scale-150 transition-transform duration-700" />
-                <div className="relative z-10 flex items-center justify-between mb-4">
-                  <div className="rounded-2xl p-3 bg-amber-50 text-amber-600 shadow-inner"><Activity size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Students W/ Due</span>
-                </div>
-                <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : studentsWithDue.toLocaleString()}</p>
-                  <Link to="/admin/dues" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-amber-600 hover:text-amber-700">
-                    View full list <ArrowRight size={14} strokeWidth={2.5} />
-                  </Link>
-                </div>
-              </article>
-
-              <article className="group relative overflow-hidden rounded-[2rem] bg-white dark:bg-slate-900/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all">
-                <div className="absolute -right-6 -top-6 h-32 w-32 rounded-full bg-sky-500/10 group-hover:scale-150 transition-transform duration-700" />
-                <div className="relative z-10 flex items-center justify-between mb-4">
-                  <div className="rounded-2xl p-3 bg-sky-50 text-sky-600 shadow-inner"><Clock size={20} strokeWidth={2.5}/></div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Pending Approvals</span>
-                </div>
-                <div className="relative z-10">
-                  <p className="text-4xl font-black text-slate-900 dark:text-white">{error ? "—" : formatMoney(pendingAmount)}</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500">{error ? "Data unavailable" : `${pendingPayments} payments to approve`}</p>
-                </div>
-              </article>
 
             </section><section className="dash-dark-card"><div className="flex items-center justify-between"><h2>This week</h2><span className="dash-live-label"><i/>Live</span></div><p className="mt-4 text-xs text-indigo-100">Weekly attendance series is not returned by the existing dashboard RPC.</p><div className="dash-hero-metrics"><div className="dash-hero-metric">Attendance · 7 days<strong>{stats?.attendance_7d == null ? "—" : `${Number(stats.attendance_7d).toFixed(0)}%`}</strong></div><div className="dash-hero-metric">Attendance records<strong>{stats?.attendance_records_7d ?? "—"}</strong></div></div></section></div>
 
@@ -282,8 +275,8 @@ export default function AdminDashboard() {
                      {collectedDelta === null ? "No collections recorded yet this month" : collectedDelta >= 0 ? `Up ${collectedDelta.toFixed(0)}% on last month` : `Down ${Math.abs(collectedDelta).toFixed(0)}% on last month`}
                    </p>
                  </div>
-                 <div className="relative h-[250px] w-full">
-                   <ResponsiveContainer width="100%" height="100%"><AreaChart data={monthly.slice(-6)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity={0.32}/><stop offset="95%" stopColor="#10b981" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/><XAxis dataKey="label" tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tickFormatter={value => `৳${Number(value) / 1000}k`} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/><Tooltip formatter={(value: number) => [formatMoney(value), "Collected"]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--surface)" }}/><Area type="monotone" dataKey="total" stroke="#10b981" strokeWidth={3} fill="url(#revenueFill)" activeDot={{ r: 5 }}/></AreaChart></ResponsiveContainer>
+                 <div role="img" aria-label="Revenue Collection" className="relative h-[250px] w-full">
+                   <ResponsiveContainer width="100%" height="100%"><AreaChart data={monthly.slice(-6)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity={0.32}/><stop offset="95%" stopColor="#10b981" stopOpacity={0.02}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/><XAxis dataKey="label" tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tickFormatter={value => `৳${Number(value) / 1000}k`} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/><Tooltip formatter={(value: number) => [formatMoney(value), "Collected"]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--surface)" }}/><Area isAnimationActive={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} type="monotone" dataKey="total" stroke="#10b981" strokeWidth={3} fill="url(#revenueFill)" activeDot={{ r: 5 }}/></AreaChart></ResponsiveContainer>
                  </div>
               </div>
 
@@ -303,6 +296,7 @@ export default function AdminDashboard() {
                        ]}
                        centreLabel={collectionRate.toFixed(0) + "%"}
                        centreSublabel={`${formatMoney(paidTotal)} paid of ${formatMoney(payableTotal)}`}
+                       ariaLabel="Fees Collected"
                      />
                    </div>
                  )}
@@ -311,7 +305,7 @@ export default function AdminDashboard() {
 
             <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900 sm:p-8">
               <div className="mb-5"><h2 className="text-xl font-black text-slate-900 dark:text-white">Branch Performance</h2><p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">Collected revenue vs outstanding dues</p></div>
-              {financeData?.branch_comparison.length ? <div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={financeData.branch_comparison} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/><XAxis dataKey="branch" tickFormatter={value => String(value).split("_").join(" ")} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tickFormatter={value => `৳${Number(value) / 1000}k`} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/><Tooltip formatter={(value: number, name: string) => [formatMoney(value), name === "collected" ? "Collected" : "Due"]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--surface)" }}/><Bar dataKey="collected" name="Collected" fill="#10b981" radius={[6, 6, 0, 0]}/><Bar dataKey="due" name="Due" fill="#6366f1" radius={[6, 6, 0, 0]}/></BarChart></ResponsiveContainer></div> : <div className="grid h-36 place-items-center text-sm text-slate-500 dark:text-slate-400">{financeLoading ? "Loading branch data…" : financeError ? "Branch comparison is unavailable." : "No branch comparison data available."}</div>}
+              {financeError ? <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-sm text-[var(--status-danger-text)]"><span>Branch comparison is unavailable.</span><Button variant="ghost" onClick={() => void fetchFinance()}>Retry</Button></div> : financeData?.branch_comparison.length ? <div role="img" aria-label="Branch Performance" className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={financeData.branch_comparison} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false}/><XAxis dataKey="branch" tickFormatter={value => String(value).split("_").join(" ")} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tickFormatter={value => `৳${Number(value) / 1000}k`} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/><Tooltip formatter={(value: number, name: string) => [formatMoney(value), name === "collected" ? "Collected" : "Due"]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", background: "var(--surface)" }}/><Bar isAnimationActive={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} dataKey="collected" name="Collected" fill="#10b981" radius={[6, 6, 0, 0]}/><Bar isAnimationActive={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} dataKey="due" name="Due" fill="#6366f1" radius={[6, 6, 0, 0]}/></BarChart></ResponsiveContainer></div> : <div className="grid h-36 place-items-center text-sm text-slate-500 dark:text-slate-400">{financeLoading ? "Loading branch data…" : "No branch comparison data available."}</div>}
             </section>
 
             {/* Operational Lists & Quick Actions */}
@@ -331,10 +325,14 @@ export default function AdminDashboard() {
                     <div className="py-12 flex justify-center"><EmptyState title="All clear" help="No dues to show right now." /></div>
                   ) : (
                     <div className="space-y-2">
-                      {topDues.map(row => (
+                      {topDues.map(row => {
+                        const phoneDigits = (row.guardian_phone || row.phone || "").replace(/\D/g, "");
+                        const whatsappPhone = phoneDigits.startsWith("880") ? phoneDigits : phoneDigits.startsWith("0") ? `88${phoneDigits.slice(1)}` : `88${phoneDigits}`;
+                        const reminder = `Assalamu alaikum. This is a reminder from Binary Academy. ${row.name}'s fee due is ৳${row.due} for ${row.course}. Please pay via bKash/Nagad and submit the TrxID in the portal. Thank you.`;
+                        return (
                         <div key={row.student_id} className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:bg-slate-800/70 border border-transparent hover:border-slate-100 dark:border-white/10 transition-all">
                           <div className="min-w-0">
-                            <Link to={`/admin/students?student=${encodeURIComponent(row.student_id)}`} className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 truncate block">
+                            <Link aria-label={`View ${row.name}`} to={`/admin/students?student=${encodeURIComponent(row.student_id)}`} className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 truncate block">
                               {row.name}
                             </Link>
                             <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 dark:text-slate-500 mt-0.5 truncate">{row.course} · {row.batch}</p>
@@ -347,13 +345,14 @@ export default function AdminDashboard() {
                               </p>
                               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500">{row.days_since} days old</p>
                             </div>
-                            <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <a href={`tel:${row.guardian_phone || row.phone}`} className="h-8 w-8 bg-slate-100 hover:bg-blue-100 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-blue-600 rounded-lg flex items-center justify-center transition-colors" title="Call"><Phone size={14} strokeWidth={2.5}/></a>
-                              <a href={`https://wa.me/88${(row.phone || "").replace(/\D/g, "")}?text=Reminder`} target="_blank" rel="noopener noreferrer" className="h-8 w-8 bg-slate-100 hover:bg-emerald-100 text-slate-500 dark:text-slate-400 dark:text-slate-500 hover:text-emerald-600 rounded-lg flex items-center justify-center transition-colors" title="WhatsApp"><MessageSquare size={14} strokeWidth={2.5}/></a>
+                            <div className="top-dues-actions flex gap-1.5">
+                              <a aria-label={`Call ${row.name}`} href={`tel:${phoneDigits}`} className="grid min-h-11 min-w-11 place-items-center rounded-lg bg-slate-100 text-slate-500 hover:bg-blue-100 hover:text-blue-600 transition-colors"><Phone size={14} strokeWidth={2.5}/></a>
+                              <a aria-label={`WhatsApp ${row.name}`} href={`https://wa.me/${whatsappPhone}?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noopener noreferrer" className="grid min-h-11 min-w-11 place-items-center rounded-lg bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-600 transition-colors"><MessageSquare size={14} strokeWidth={2.5}/></a>
                             </div>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -366,7 +365,11 @@ export default function AdminDashboard() {
                     <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Schedule & Deadlines</p>
                   </div>
                   <div className="p-4 sm:p-6">
-                    {todayData?.sessions_today.length ? (
+                    {todayLoading ? (
+                      <div className="space-y-3" role="status" aria-label="Loading today's classes"><Skeleton className="h-16 w-full rounded-2xl"/><Skeleton className="h-16 w-full rounded-2xl"/></div>
+                    ) : todayError ? (
+                      <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-text)]/20 bg-[var(--status-danger-bg)] p-4 text-sm text-[var(--status-danger-text)]"><span>{todayError}</span><Button variant="ghost" onClick={() => void fetchToday()}>Retry</Button></div>
+                    ) : todayData?.sessions_today.length ? (
                       <div className="space-y-3">
                         {todayData.sessions_today.map(s => (
                           <div key={s.batch_id} className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-slate-800/70">
@@ -472,15 +475,15 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {tab === "finance" && <FinanceTab data={financeData} loading={financeLoading} error={financeError} onRetry={fetchFinance} branch={branch} month={month} />}
-        {(tab === "students" || tab === "academics") && <AdminStudentAcademicTabs active={tab} branch={branch} />}
+        {tab === "finance" && <div id="dashboard-panel-finance" role="tabpanel" aria-labelledby="dashboard-tab-finance" tabIndex={0}><FinanceTab data={financeData} loading={financeLoading} error={financeError} onRetry={fetchFinance} month={month} /></div>}
+        {(tab === "students" || tab === "academics") && <div id={`dashboard-panel-${tab}`} role="tabpanel" aria-labelledby={`dashboard-tab-${tab}`} tabIndex={0}><AdminStudentAcademicTabs active={tab} branch={branch} refreshToken={refreshToken} /></div>}
         
       </div>
     </div>
   );
 }
 
-function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: FinanceData | null; loading: boolean; error: string; onRetry: () => void; branch: Branch | null; month: string | null; }) {
+function FinanceTab({ data, loading, error, onRetry, month, }: { data: FinanceData | null; loading: boolean; error: string; onRetry: () => void; month: string | null; }) {
   if (loading) return <div className="mx-auto max-w-7xl space-y-6"><Skeleton className="h-12 w-48 rounded-xl" /><div className="grid grid-cols-2 gap-6 md:grid-cols-3">{[0, 1, 2, 3].map(item => <Skeleton key={item} className="h-64 rounded-[2rem]" />)}</div><Skeleton className="h-96 w-full rounded-[2.5rem]" /></div>;
   if (error) return <div role="alert" className="flex items-center justify-between rounded-2xl bg-red-50 p-4 border border-red-100 shadow-sm"><span className="flex items-center gap-2 text-sm font-bold text-red-700"><AlertCircle size={20} /> {error}</span><Button variant="ghost" onClick={() => void onRetry()} className="hover:bg-red-100 text-red-800">Retry</Button></div>;
   if (!data) return <div className="py-24 bg-white dark:bg-slate-900/80 rounded-[3rem] border border-slate-100 dark:border-white/10 shadow-sm flex justify-center"><EmptyState title="No finance data" help="Select a month to view finance details." /></div>;
@@ -513,6 +516,7 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
                 { label: "61+ days", value: age61.amount, color: "#ef4444" },
               ]}
               height={240}
+              ariaLabel="Dues by Age"
             />
           </div>
         </div>
@@ -537,6 +541,7 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
                   ]}
                   centreLabel={formatMoney(totalPaymentAmount)}
                   centreSublabel="collected"
+                  ariaLabel="Payment Methods"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -567,6 +572,7 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
                 color: "#2563eb",
               }))}
               height={300}
+              ariaLabel="Revenue by Course"
             />
           </div>
         </div>
@@ -584,6 +590,7 @@ function FinanceTab({ data, loading, error, onRetry, branch, month, }: { data: F
                 color: "#0f172a",
               }))}
               height={300}
+              ariaLabel="Branch Comparison"
             />
           </div>
         </div>

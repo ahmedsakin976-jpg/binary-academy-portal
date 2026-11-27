@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { cn } from "@/lib/utils";
 
@@ -5,19 +6,27 @@ export function DonutChart({
   data,
   centreLabel,
   centreSublabel,
+  ariaLabel = "Donut chart",
 }: {
   data: { name: string; value: number; color?: string }[];
   centreLabel?: string;
   centreSublabel?: string;
+  ariaLabel?: string;
 }) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduceMotion(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const centreColor = data[0]?.color || "var(--accent-600)";
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart compact margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-          <Pie
+          <Pie isAnimationActive={!reduceMotion}
             data={data}
             dataKey="value"
             innerRadius="70%"
@@ -25,7 +34,7 @@ export function DonutChart({
             strokeWidth={2}
             stroke={cn("var(--surface)", "border-[var(--border)]")}
           >
-            {data.map((item, index) => (
+            {data.map(item => (
               <Cell key={item.name} fill={item.color || centreColor} />
             ))}
           </Pie>

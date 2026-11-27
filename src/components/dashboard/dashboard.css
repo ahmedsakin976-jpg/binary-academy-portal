@@ -41,10 +41,9 @@
 .dash-theme .dash-status { display:inline-flex; align-items:center; gap:7px; margin-top:12px; padding:8px 12px; border-radius:999px; color:#451A03; background:#FEF3C7; font-size:12px; font-weight:650; }
 .dash-theme .dash-kpi-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; }
 .dash-theme .dash-kpi-grid > article { position:relative; min-width:0; min-height:150px; overflow:hidden; padding:17px; border:1px solid var(--dash-glass-border); border-radius:24px; background:var(--dash-glass); box-shadow:var(--dash-shadow); animation:dash-rise 250ms both; }
-.dash-theme .dash-kpi-grid > article:nth-child(2),.dash-theme .dash-kpi-grid > article:nth-child(6),.dash-theme .dash-kpi-grid > article:nth-child(7) { display:none; }
-.dash-theme .dash-kpi-grid > article:nth-child(2) { animation-delay:40ms; }.dash-theme .dash-kpi-grid > article:nth-child(3) { animation-delay:80ms; }.dash-theme .dash-kpi-grid > article:nth-child(4) { animation-delay:120ms; }
-.dash-theme .dash-kpi-grid > article:nth-child(5) { border-color:#FDE68A; background:rgba(255,251,235,.94); }
-.dash-theme .dash-kpi-grid > article:nth-child(5) p.text-red-600 { color:#78350F; }
+.dash-theme .dash-kpi-grid > article:nth-child(2) { animation-delay:80ms; }.dash-theme .dash-kpi-grid > article:nth-child(3) { animation-delay:120ms; }
+.dash-theme .dash-kpi-grid > article:nth-child(4) { border-color:#FDE68A; background:rgba(255,251,235,.94); }
+.dash-theme .dash-kpi-grid > article:nth-child(4) p.text-red-600 { color:#78350F; }
 .dash-theme .dash-kpi-grid > article > div.absolute { display:none; }
 .dash-theme .dash-kpi-grid > article .rounded-2xl { border-radius:12px; }
 .dash-theme .dash-kpi-grid > article .text-4xl { font-size:clamp(23px,3vw,32px); color:var(--dash-ink); }
@@ -68,6 +67,9 @@
 .dash-theme .dash-content .bg-slate-50,.dash-theme .dash-content .bg-slate-100 { background-color:rgba(255,255,255,.52); }
 .dash-theme .dash-content .bg-white { background-color:rgba(255,255,255,.72); }
 .dash-theme .dash-skeleton { min-height:96px; border-radius:18px; background:linear-gradient(90deg,rgba(255,255,255,.5),rgba(255,255,255,.9),rgba(255,255,255,.5)); background-size:200% 100%; animation:dash-shimmer 1.4s ease-in-out infinite; }
+.dash-theme .top-dues-actions { opacity:0; transition:opacity 150ms ease; }
+.dash-theme .group:hover .top-dues-actions,.dash-theme .group:focus-within .top-dues-actions { opacity:1; }
+@media (hover:none) { .dash-theme .top-dues-actions { opacity:1; } }
 @keyframes dash-rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 @keyframes dash-shimmer { to { background-position:-200% 0; } }
 @keyframes dash-live { 50% { opacity:.45; } }

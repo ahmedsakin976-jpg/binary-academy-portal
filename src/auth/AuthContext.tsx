@@ -7,6 +7,7 @@ type Profile = { role: Role; full_name: string | null };
 type AuthContextValue = {
   user: User | null;
   profile: Profile | null;
+  profileError: string | null;
   loading: boolean;
   signIn: (phone: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -17,6 +18,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -27,8 +29,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // If we have a session, fetch the profile
         if (data.session?.user) {
           setLoading(true);
-          supabase.from("profiles").select("role, full_name").eq("id", data.session.user.id).single().then(({ data: profileData }) => {
+          setProfileError(null);
+          supabase.from("profiles").select("role, full_name").eq("id", data.session.user.id).single().then(({ data: profileData, error }) => {
             if (active) {
+              if (error) { setProfile(null); setProfileError(error.message); setLoading(false); return; }
               const role = profileData?.role;
               setProfile(role === "admin" || role === "teacher" || role === "student"
                 ? { role, full_name: profileData.full_name ?? null }
@@ -39,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           // No session, set loading to false
           setProfile(null);
+          setProfileError(null);
           setLoading(false);
         }
       }
@@ -47,15 +52,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(nextSession);
       if (!nextSession?.user) {
         setProfile(null);
+        setProfileError(null);
         setLoading(false);
       } else if (nextSession.user.user_metadata?.must_change_password === true) {
         setProfile(null);
+        setProfileError(null);
         setLoading(false);
       } else {
         // Fetch profile for authenticated user
         setLoading(true);
-        supabase.from("profiles").select("role, full_name").eq("id", nextSession.user.id).single().then(({ data: profileData }) => {
+        setProfileError(null);
+        supabase.from("profiles").select("role, full_name").eq("id", nextSession.user.id).single().then(({ data: profileData, error }) => {
           if (active) {
+            if (error) { setProfile(null); setProfileError(error.message); setLoading(false); return; }
             const role = profileData?.role;
             setProfile(role === "admin" || role === "teacher" || role === "student"
               ? { role, full_name: profileData.full_name ?? null }
@@ -78,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => { await supabase.auth.signOut(); };
-  return <AuthContext.Provider value={{ user: session?.user ?? null, profile, loading, signIn, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user: session?.user ?? null, profile, profileError, loading, signIn, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
