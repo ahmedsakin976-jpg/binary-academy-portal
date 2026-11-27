@@ -128,7 +128,7 @@
   .dash-theme .dash-row3 .dash-today-stack { display:grid; gap:16px; }
 }
 @media (max-width:767px) {
-  .dash-theme .dash-title { font-size:25px; }
+  .dash-theme .dash-title { font-size:28px; }
   .dash-theme .dash-header-meta { width:100%; justify-content:space-between; margin-left:0; }
   .dash-theme .dash-actions { opacity:1; }
   .dash-theme .dash-month-control { flex:1 1 150px; }
@@ -156,7 +156,6 @@
 .dash-theme .dash-card-header { display:flex; min-height:20px; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:16px; }
 .dash-theme .dash-card-header h2 { font-size:14px; font-weight:500; }
 .dash-theme .dash-card-header > :last-child { flex:0 0 auto; }
-.dash-theme .dash-zone { margin-bottom:20px; }
 .dash-theme .dash-kpi-card { position:relative; }
 .dash-theme .dash-kpi-card .dash-card-header { margin-bottom:0; }
 .dash-theme .dash-kpi-overlay { position:absolute; z-index:1; inset:0; border-radius:20px; }

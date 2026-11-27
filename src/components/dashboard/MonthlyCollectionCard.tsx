@@ -20,7 +20,7 @@ export function MonthlyCollectionCard({ data, loading, error, retry }: { data: O
   const collected = Number(data?.stats.collected ?? 0);
   const previous = Number(data?.stats.collected_prev ?? 0);
   const change = previous === 0 ? null : (collected - previous) / previous * 100;
-  const headline = change == null ? "First collections" : `Collection is ${change >= 0 ? "up" : "down"} ${Math.abs(change).toFixed(1)}% on last month`;
+  const headline = change == null ? collected === 0 ? "No collections this month yet" : "Collections started this month" : `Collection is ${change >= 0 ? "up" : "down"} ${Math.abs(change).toFixed(1)}% on last month`;
   const bars = sixMonths(data?.monthly_collection, data?.month);
   return (
     <DashboardCard title="Monthly collection" description={headline} className="dash-monthly-card" id="monthly-collection">

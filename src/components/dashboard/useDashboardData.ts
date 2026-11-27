@@ -37,6 +37,7 @@ function useDashboardLoader<T>(request: () => Promise<T>, filterKey: string) {
   const [loading, setLoading] = useState(false);
   const requestCount = useRef(0);
   useLayoutEffect(() => {
+    requestCount.current += 1;
     setResult(null);
     setLoading(false);
   }, [filterKey]);
