@@ -9,16 +9,22 @@ export type OverviewData = {
   stats: { active_students: number; new_students: number; new_students_prev: number; collected: number; collected_prev: number; total_due: number; students_with_due: number; payable_total: number; paid_total: number; collection_rate: number | null; attendance_7d: number | null; attendance_prev_7d: number | null; attendance_records_7d: number | null };
   monthly_collection: { month: string; label: string; total: number }[];
   top_dues: { student_id: string; name: string; phone: string | null; guardian_phone: string | null; course: string; batch: string; due: number; days_since: number }[];
+  recent_activity: { type: "payment_approved" | "payment_pending" | "inquiry" | "student_added"; who: string; amount: number | null; at: string }[];
 };
 export type TodayData = {
   sessions_today: { batch_id: string; batch: string; starts_at: string; platform: string; attendance_marked: boolean }[];
   open_quizzes: { title: string; batch: string; closes_at: string; taken: number; eligible: number }[];
   followups: { overdue: number; today: number; next7: number };
 };
-export type FinanceData = { payment_methods: { method: "bkash" | "nagad" | "cash"; count: number; amount: number }[] };
+export type FinanceData = {
+  payment_methods: { method: "bkash" | "nagad" | "cash"; count: number; amount: number }[];
+  due_ageing: { bucket: "0-30" | "31-60" | "61+"; students: number; amount: number }[];
+  course_revenue: { course: string; collected: number; due: number; students: number }[];
+  branch_comparison: { branch: string; collected: number; due: number; students: number }[];
+};
 export type StudentsData = {
-  admissions: { month: string; label: string; students: number }[];
-  inquiry_funnel: { status: string; count: number }[];
+  admissions: { month?: string; label: string; students: number }[];
+  inquiry_funnel: { status: "new" | "contacted" | "admitted" | "closed"; count: number }[];
   batch_sizes: { batch: string; branch: string; course: string; students: number }[];
   status_counts: { active: number; dropped: number; enrolled: number; not_enrolled: number };
   course_mix: { course: string; students: number }[];

@@ -223,3 +223,65 @@
   .dash-theme { scroll-behavior:auto; }
   .app-shell-admin-home .app-shell-content { animation:none !important; }
 }
+.dash-theme .dash-money-row1,.dash-theme .dash-money-row2,.dash-theme .dash-students-row1,.dash-theme .dash-students-row2 { display:grid; gap:16px; margin-top:16px; }
+.dash-theme .dash-money-row1,.dash-theme .dash-students-row1,.dash-theme .dash-students-row2 { grid-template-columns:minmax(0,1fr); }
+.dash-theme .dash-ageing-list,.dash-theme .dash-course-revenue,.dash-theme .dash-branch-comparison,.dash-theme .dash-batch-list { display:grid; gap:12px; }
+.dash-theme .dash-ageing-caption,.dash-theme .dash-funnel-caption { margin:0 0 12px; color:var(--d-muted); font-size:11px; }
+.dash-theme .dash-money-bar-row { display:grid; min-height:44px; gap:7px; border-radius:10px; color:var(--d-ink); text-decoration:none; }
+.dash-theme .dash-money-bar-heading,.dash-theme .dash-course-heading,.dash-theme .dash-branch-compare-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; color:var(--d-ink); font-size:11px; }
+.dash-theme .dash-money-bar-heading span,.dash-theme .dash-course-heading span,.dash-theme .dash-branch-compare-heading span { color:var(--d-muted); font-size:10px; font-variant-numeric:tabular-nums; }
+.dash-theme .dash-pill-track { height:9px; min-width:0; overflow:hidden; border-radius:999px; background:var(--d-track); }
+.dash-theme .dash-pill-track > span { display:block; height:100%; border-radius:inherit; }
+.dash-theme .dash-course-row { display:grid; gap:7px; }
+.dash-theme .dash-course-heading strong { min-width:0; flex:1 1 80px; overflow-wrap:anywhere; color:var(--d-ink); font-size:11px; }
+.dash-theme .dash-branch-legend { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px; color:var(--d-muted); font-size:10px; }
+.dash-theme .dash-branch-legend span { display:inline-flex; align-items:center; gap:5px; }
+.dash-theme .dash-branch-legend i,.dash-theme .dash-mix-legend-name i { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:var(--d-primary-fill); }
+.dash-theme .dash-branch-legend i.due { background:var(--d-amber); }
+.dash-theme .dash-branch-compare-row { display:grid; gap:6px; }
+.dash-theme .dash-branch-compare-heading strong { color:var(--d-ink); font-size:12px; }
+.dash-theme .dash-branch-compare-bars { display:grid; gap:6px; }
+.dash-theme .dash-branch-compare-bars > div { display:grid; grid-template-columns:minmax(90px,auto) minmax(0,1fr); align-items:center; gap:7px; }
+.dash-theme .dash-branch-bar-label { display:flex; justify-content:space-between; gap:4px; color:var(--d-muted); font-size:9px; }
+.dash-theme .dash-branch-bar-label b { color:var(--d-ink); font-size:9px; }
+.dash-theme .dash-activity-list { display:grid; gap:4px 18px; }
+.dash-theme .dash-activity-item { display:grid; min-height:52px; grid-template-columns:32px minmax(0,1fr) auto; align-items:center; gap:9px; border-bottom:1px solid color-mix(in srgb,var(--d-muted) 14%,transparent); color:var(--d-ink); text-decoration:none; }
+.dash-theme .dash-activity-icon { display:grid; width:30px; height:30px; place-items:center; border-radius:10px; background:var(--d-track); color:var(--d-primary); }
+.dash-theme .dash-activity-message { min-width:0; overflow-wrap:anywhere; color:var(--d-ink); font-size:12px; }
+.dash-theme .dash-activity-time { color:var(--d-muted); font-size:10px; white-space:nowrap; }
+.dash-theme .dash-admissions-chart { display:grid; gap:9px; }
+.dash-theme .dash-admission-bar { display:grid; grid-template-columns:38px minmax(0,1fr) 35px; align-items:center; gap:7px; color:var(--d-muted); font-size:10px; }
+.dash-theme .dash-admission-bar > span:first-child { color:var(--d-ink); text-align:right; }
+.dash-theme .dash-admission-bar .dash-pill-track { height:8px; }
+.dash-theme .dash-admission-bar > span:last-child { text-align:right; }
+.dash-theme .dash-funnel-chart { display:grid; gap:12px; }
+.dash-theme .dash-funnel-row { display:grid; gap:6px; }
+.dash-theme .dash-funnel-heading { display:flex; justify-content:space-between; gap:6px; color:var(--d-ink); font-size:11px; }
+.dash-theme .dash-funnel-heading span { color:var(--d-muted); font-size:10px; }
+.dash-theme .dash-batch-row { display:grid; gap:7px; border-radius:12px; background:var(--d-track); padding:10px; color:var(--d-ink); text-decoration:none; }
+.dash-theme .dash-batch-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--d-ink); font-size:12px; }
+.dash-theme .dash-batch-heading > div { display:flex; align-items:center; gap:7px; }
+.dash-theme .dash-batch-meta { color:var(--d-muted); font-size:10px; }
+.dash-theme .dash-course-tag { width:max-content; max-width:100%; overflow:hidden; border-radius:999px; background:var(--d-card); padding:3px 8px; color:var(--d-primary); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.dash-theme .dash-shared-donut-chart { width:150px; height:150px; margin:0 auto 10px; }
+.dash-theme .dash-chart-center { color:var(--d-ink); }
+.dash-theme .dash-chart-center > div:last-child { color:var(--d-muted); }
+.dash-theme .dash-mix-legend { display:grid; gap:7px; }
+.dash-theme .dash-mix-legend-row { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--d-ink); font-size:10px; }
+.dash-theme .dash-mix-legend-name { display:inline-flex; min-width:0; align-items:center; gap:6px; overflow:hidden; color:var(--d-ink); text-overflow:ellipsis; white-space:nowrap; }
+.dash-theme .dash-mix-legend-row strong { flex:0 0 auto; color:var(--d-ink); font-size:10px; font-variant-numeric:tabular-nums; }
+.dash-theme .dash-mix-legend-row strong span { color:var(--d-muted); font-weight:500; }
+@media (min-width:768px) {
+  .dash-theme .dash-money-row1,.dash-theme .dash-students-row1,.dash-theme .dash-students-row2 { grid-template-columns:repeat(12,minmax(0,1fr)); }
+  .dash-theme .dash-money-row1 > .dash-card,.dash-theme .dash-students-row1 > .dash-card { grid-column:span 4; }
+  .dash-theme .dash-students-row2 > #batch-sizes { grid-column:span 6; }
+  .dash-theme .dash-students-row2 > #course-mix,.dash-theme .dash-students-row2 > #branch-mix { grid-column:span 3; }
+  .dash-theme .dash-activity-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:1024px) {
+  .dash-theme .dash-money-row1,.dash-theme .dash-students-row1,.dash-theme .dash-students-row2 { gap:24px; }
+  .dash-theme .dash-money-row2,.dash-theme .dash-students-row2 { margin-top:24px; }
+}
+@media (max-width:1023px) {
+  .dash-theme .dash-branch-compare-bars > div { grid-template-columns:1fr; gap:4px; }
+}

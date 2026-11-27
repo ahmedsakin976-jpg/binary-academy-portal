@@ -4,7 +4,9 @@ import { Skeleton } from "@/components/design-system";
 import { useAuth } from "@/auth/AuthContext";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { MoneyZone } from "@/components/dashboard/MoneyZone";
 import { OverviewZone } from "@/components/dashboard/OverviewZone";
+import { StudentsZone } from "@/components/dashboard/StudentsZone";
 import { ZoneNavigation } from "@/components/dashboard/ZoneNavigation";
 import { useDashboardData } from "@/components/dashboard/useDashboardData";
 import "@/components/dashboard/dashboard.css";
@@ -48,14 +50,8 @@ export default function AdminDashboard() {
     <ZoneNavigation onNavigate={onZoneNavigate}/>
     <div className="dash-content">
       <OverviewZone dashboard={dashboard}/>
-      <section id="money" aria-labelledby="money-zone-title" className="dash-zone" data-dashboard-lazy-zone="money">
-        <h2 id="money-zone-title" className="dash-zone-title">Money</h2>
-        <DashboardCard title="Money" id="money-placeholder"><div className="dash-placeholder">Coming in part 2</div></DashboardCard>
-      </section>
-      <section id="students" aria-labelledby="students-zone-title" className="dash-zone" data-dashboard-lazy-zone="students">
-        <h2 id="students-zone-title" className="dash-zone-title">Students</h2>
-        <DashboardCard title="Students" id="students-placeholder"><div className="dash-placeholder">Coming in part 3</div></DashboardCard>
-      </section>
+      <MoneyZone dashboard={dashboard}/>
+      <StudentsZone dashboard={dashboard}/>
       <section id="academics" aria-labelledby="academics-zone-title" className="dash-zone" data-dashboard-lazy-zone="academics">
         <h2 id="academics-zone-title" className="dash-zone-title">Academics</h2>
         <DashboardCard title="Academics" id="academics-placeholder"><div className="dash-placeholder">Coming in part 3</div></DashboardCard>
