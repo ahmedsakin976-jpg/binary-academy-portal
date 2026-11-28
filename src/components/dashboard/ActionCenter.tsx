@@ -32,8 +32,8 @@ export function ActionCenter({ overview, today, index }: { overview: Query<Overv
         {visible.map((chip, index) => <Link className={`dash-chip ${chip.urgent ? "amber" : "neutral"}`} key={`${chip.href}-${chip.label}`} to={chip.href} aria-label={`${formatCount(chip.count)} ${chip.label}`}>
           <chip.icon size={15}/><strong className="tabular-nums">{formatCount(chip.count)}</strong><span>{chip.label}</span>{chip.detail && <small>{chip.detail}</small>}
         </Link>)}
-        {!index.data && !index.error && <span className="dash-index-skeleton" data-dashboard-index-sentinel="true" role="status" aria-label="Loading Student Index attention count"/>}
-      </div> : !index.data && !index.error ? <div className="dash-action-center"><span className="dash-index-skeleton" data-dashboard-index-sentinel="true" role="status" aria-label="Loading Student Index attention count"/></div> : <div className="dash-action-center"><span className="dash-card-caption">All clear</span></div>}
+        {!index.data && !index.error && <span className="dash-index-skeleton" role="status" aria-label="Loading Student Index attention count"/>}
+      </div> : !index.data && !index.error ? <div className="dash-action-center"><span className="dash-index-skeleton" role="status" aria-label="Loading Student Index attention count"/></div> : <div className="dash-action-center"><span className="dash-card-caption">All clear</span></div>}
     </div>}
   </DashboardCard>;
 }

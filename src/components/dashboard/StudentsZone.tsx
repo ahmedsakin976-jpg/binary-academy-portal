@@ -1,4 +1,5 @@
 import { AdmissionsCard } from "@/components/dashboard/AdmissionsCard";
+import { AccordionZone } from "@/components/dashboard/AccordionZone";
 import { BatchSizesCard } from "@/components/dashboard/BatchSizesCard";
 import { BranchMixCard } from "@/components/dashboard/BranchMixCard";
 import { CourseMixCard } from "@/components/dashboard/CourseMixCard";
@@ -8,10 +9,9 @@ import type { useDashboardData } from "@/components/dashboard/useDashboardData";
 
 type DashboardData = ReturnType<typeof useDashboardData>;
 
-export function StudentsZone({ dashboard }: { dashboard: DashboardData }) {
+export function StudentsZone({ dashboard, open, phone, onToggle }: { dashboard: DashboardData; open: boolean; phone: boolean; onToggle: () => void }) {
   const students = dashboard.students;
-  return <section id="students" aria-labelledby="students-zone-title" className="dash-zone" data-dashboard-lazy-zone="students">
-    <h2 id="students-zone-title" className="dash-zone-title">Students</h2>
+  return <AccordionZone id="students" title="Students" open={open} phone={phone} lazyZone="students" onToggle={onToggle}>
     <div className="dash-students-row1">
       <AdmissionsCard data={students.data} loading={students.loading} error={students.error} retry={students.retry}/>
       <InquiryFunnelCard data={students.data} loading={students.loading} error={students.error} retry={students.retry}/>
@@ -22,5 +22,5 @@ export function StudentsZone({ dashboard }: { dashboard: DashboardData }) {
       <CourseMixCard data={students.data} loading={students.loading} error={students.error} retry={students.retry}/>
       <BranchMixCard data={students.data} loading={students.loading} error={students.error} retry={students.retry}/>
     </div>
-  </section>;
+  </AccordionZone>;
 }

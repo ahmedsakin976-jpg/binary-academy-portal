@@ -31,11 +31,11 @@ export type StudentsData = {
   branch_mix: { branch: string; students: number }[];
 };
 export type AcademicsData = {
-  attendance_weekly: { week_start: string; label: string; records: number; percent: number | null }[];
+  attendance_weekly: { week_start?: string; label: string; records: number; percent: number | null }[];
   attendance_weekday: { dow: number; day: string; records: number; absent: number; absent_pct: number | null }[];
   quiz_participation: { quiz: string; batch: string; closed_on: string; eligible: number; taken: number; avg_percent: number | null }[];
 };
-export type IndexRow = { band: string | null };
+export type IndexRow = { s_id: string; s_name: string; batch_name: string; index_90d: number | null; band: "strong" | "on_track" | "needs_attention" | null; trend: string | null; change_30d: number | null; focus: "exam" | "quiz" | "attendance" | "consistency" | null };
 type QueryState<T> = { data: T | null; loading: boolean; error: string | null; retry: () => Promise<void> };
 
 function useDashboardLoader<T>(request: () => Promise<T>, filterKey: string) {
@@ -63,7 +63,7 @@ function useDashboardLoader<T>(request: () => Promise<T>, filterKey: string) {
   return { data: result?.key === filterKey ? result.data : null, loading: loading || result?.key !== filterKey, error: result?.key === filterKey ? result.error : null, run };
 }
 
-export function useDashboardData({ branch, month, enabled }: { branch: Branch | null; month: string | null; enabled: boolean }) {
+export function useDashboardData({ branch, month, enabled, financeEnabled, studentsEnabled, academicsEnabled }: { branch: Branch | null; month: string | null; enabled: boolean; financeEnabled: boolean; studentsEnabled: boolean; academicsEnabled: boolean }) {
   const overviewRequest = useCallback(async () => {
     const { data, error } = await supabase.rpc("admin_dash_overview", { p_branch: branch, p_month: month });
     if (error) throw error;
@@ -103,10 +103,12 @@ export function useDashboardData({ branch, month, enabled }: { branch: Branch | 
   const students = useDashboardLoader(studentsRequest, branchKey);
   const academics = useDashboardLoader(academicsRequest, branchKey);
   const index = useDashboardLoader(indexRequest, "index");
-  const studentsRequested = useRef(false);
-  const academicsRequested = useRef(false);
+  const financeRequested = useRef(false);
+  const studentsRequestedKey = useRef<string | null>(null);
+  const academicsRequestedKey = useRef<string | null>(null);
   const indexRequested = useRef(false);
   const lastMainFilter = useRef<string | null>(null);
+  const lastFinanceFilter = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) {
@@ -118,34 +120,59 @@ export function useDashboardData({ branch, month, enabled }: { branch: Branch | 
     lastMainFilter.current = filterKey;
     void overview.run();
     void today.run();
+  }, [enabled, branch, month, overview.run, today.run]);
+  useEffect(() => {
+    if (!enabled) {
+      lastFinanceFilter.current = null;
+      return;
+    }
+    if (!financeEnabled || filterKey === lastFinanceFilter.current) return;
+    financeRequested.current = true;
+    lastFinanceFilter.current = filterKey;
     void finance.run();
-  }, [enabled, branch, month, overview.run, today.run, finance.run]);
-  useEffect(() => { if (enabled && studentsRequested.current) void students.run(); }, [enabled, branch, students.run]);
-  useEffect(() => { if (enabled && academicsRequested.current) void academics.run(); }, [enabled, branch, academics.run]);
+  }, [enabled, financeEnabled, filterKey, finance.run]);
+  useEffect(() => {
+    if (enabled && studentsEnabled && studentsRequestedKey.current != null && studentsRequestedKey.current !== branchKey) {
+      studentsRequestedKey.current = branchKey;
+      void students.run();
+    }
+  }, [enabled, studentsEnabled, branchKey, students.run]);
+  useEffect(() => {
+    if (enabled && academicsEnabled && academicsRequestedKey.current != null && academicsRequestedKey.current !== branchKey) {
+      academicsRequestedKey.current = branchKey;
+      void academics.run();
+    }
+  }, [enabled, academicsEnabled, branchKey, academics.run]);
 
+  const loadFinance = useCallback(() => {
+    financeRequested.current = true;
+    lastFinanceFilter.current = filterKey;
+    return finance.run();
+  }, [filterKey, finance.run]);
   const loadStudents = useCallback(() => {
-    studentsRequested.current = true;
+    studentsRequestedKey.current = branchKey;
     return students.run();
-  }, [students.run]);
+  }, [branchKey, students.run]);
   const loadAcademics = useCallback(() => {
-    academicsRequested.current = true;
+    academicsRequestedKey.current = branchKey;
     return academics.run();
-  }, [academics.run]);
+  }, [branchKey, academics.run]);
   const loadIndex = useCallback(() => {
     indexRequested.current = true;
     return index.run();
   }, [index.run]);
-  const ensureStudents = useCallback(() => studentsRequested.current ? Promise.resolve() : loadStudents(), [loadStudents]);
-  const ensureAcademics = useCallback(() => academicsRequested.current ? Promise.resolve() : loadAcademics(), [loadAcademics]);
+  const ensureFinance = useCallback(() => financeRequested.current && lastFinanceFilter.current === filterKey ? Promise.resolve() : loadFinance(), [filterKey, loadFinance]);
+  const ensureStudents = useCallback(() => studentsRequestedKey.current === branchKey ? Promise.resolve() : loadStudents(), [branchKey, loadStudents]);
+  const ensureAcademics = useCallback(() => academicsRequestedKey.current === branchKey ? Promise.resolve() : loadAcademics(), [branchKey, loadAcademics]);
   const ensureIndex = useCallback(() => indexRequested.current ? Promise.resolve() : loadIndex(), [loadIndex]);
   const refresh = useCallback(async () => {
     if (!enabled) return;
-    const tasks: Promise<void>[] = [overview.run(), today.run(), finance.run()];
-    if (studentsRequested.current) tasks.push(students.run());
-    if (academicsRequested.current) tasks.push(academics.run());
-    if (indexRequested.current) tasks.push(index.run());
+    const tasks: Promise<void>[] = [overview.run(), today.run()];
+    if (financeEnabled) tasks.push(finance.run());
+    if (studentsEnabled && studentsRequestedKey.current === branchKey) tasks.push(students.run());
+    if (academicsEnabled && academicsRequestedKey.current === branchKey) tasks.push(academics.run());
     await Promise.all(tasks);
-  }, [enabled, overview.run, today.run, finance.run, students.run, academics.run, index.run]);
+  }, [enabled, financeEnabled, studentsEnabled, academicsEnabled, branchKey, overview.run, today.run, finance.run, students.run, academics.run]);
 
   const hiddenAt = useRef<number | null>(null);
   useEffect(() => {
@@ -164,6 +191,6 @@ export function useDashboardData({ branch, month, enabled }: { branch: Branch | 
   const state = <T,>(query: { data: T | null; loading: boolean; error: string | null; run: () => Promise<void> }): QueryState<T> => ({ ...query, retry: query.run });
   return {
     overview: state(overview), today: state(today), finance: state(finance), students: state(students), academics: state(academics), index: state(index),
-    ensureStudents, ensureAcademics, ensureIndex, loadStudents, loadAcademics, loadIndex, refresh,
+    ensureFinance, ensureStudents, ensureAcademics, ensureIndex, refresh,
   };
 }

@@ -24,7 +24,6 @@ export default function StudentMaterials() {
     setError("");
     const { data: rows, error: loadError } = await supabase.rpc("student_materials");
     if (loadError) {
-      console.error(loadError);
       setError(loadError.message);
     } else {
       setMaterials((rows ?? []) as Material[]);
